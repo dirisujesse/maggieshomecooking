@@ -59,10 +59,7 @@
 	<aside class="sidebar">
 		<a href="/" class="sidebar__brand" aria-label="Studio overview">
 			<img src={markUrl} alt="" width="38" height="38" />
-			<span>
-				<img src={wordmarkUrl} alt="Maggie’s Home Cooking" width="95" height="38" />
-				<span class="sidebar__studio">STUDIO</span>
-			</span>
+			<img src={wordmarkUrl} alt="Maggie’s Home Cooking" width="95" height="38" />
 		</a>
 		<nav class="ad-nav" aria-label="Admin">
 			{#each sections as section (section.label ?? "top")}

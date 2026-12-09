@@ -9,10 +9,7 @@
 <main class="auth">
 	<div class="auth__brand">
 		<img src={markUrl} alt="" width="44" height="44" />
-		<span>
-			<img src={wordmarkUrl} alt="Maggie’s Home Cooking" width="110" height="44" />
-			<span class="sidebar__studio">STUDIO</span>
-		</span>
+		<img src={wordmarkUrl} alt="Maggie’s Home Cooking" width="110" height="44" />
 	</div>
 	<div class="panel panel--pad auth__card">
 		<h1 class="page-title page-title--sm">{title}</h1>
