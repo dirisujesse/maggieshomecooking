@@ -71,11 +71,21 @@ const jsonLd = recipe
           }
         : undefined,
     }
-  : null;
+  : {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      headline: post.title,
+      description: post.summary || undefined,
+      image: image ? new URL(image, Astro.url).toString() : undefined,
+      author: { "@type": "Person", name: settings.owner_name ?? "Maggie" },
+      datePublished: post.publishAt,
+      dateModified: post.updatedAt,
+      mainEntityOfPage: new URL(Astro.url.pathname, Astro.site ?? Astro.url).toString(),
+    };
 ---
 
-<Layout title={post.title} description={post.summary || undefined} image={image}>
-  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+<Layout title={post.title} description={post.summary || undefined} image={image ?? undefined} type="article">
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   <SiteHeader slot="header" channelUrl={settings.channel_url} />
 
   <section class="title">

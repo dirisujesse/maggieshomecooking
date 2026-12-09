@@ -44,9 +44,38 @@ const shopTeaser = [
 ];
 const videoCount = settings.channel_video_count;
 const mediaKit = settings.media_kit_url;
+const home = (Astro.site ?? Astro.url).origin;
+// Tells search engines who Maggie is and ties the site to her channel and profiles.
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${home}/#website`,
+      url: `${home}/`,
+      name: "Maggie’s Home Cooking",
+      publisher: { "@id": `${home}/#maggie` },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${home}/recipes?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "Person",
+      "@id": `${home}/#maggie`,
+      name: settings.owner_name ?? "Maggie",
+      url: `${home}/`,
+      image: `${home}/images/maggie-kitchen.jpg`,
+      jobTitle: "Home cook and recipe creator",
+      sameAs: [settings.channel_url, settings.substack_url, settings.facebook_url].filter(Boolean),
+    },
+  ],
+};
 ---
 
 <Layout>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   <SiteHeader slot="header" channelUrl={settings.channel_url} />
 
   <!-- Hero -->

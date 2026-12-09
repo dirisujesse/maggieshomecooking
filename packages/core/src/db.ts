@@ -636,6 +636,7 @@ export async function upsertVideos(db: D1Database, videos: Omit<Video, "postId">
     `INSERT INTO videos (youtube_id, kind, title, description, published_at, thumbnail_url, view_count, duration_seconds, chapters, synced_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(youtube_id) DO UPDATE SET kind = excluded.kind, title = excluded.title, description = excluded.description,
+       published_at = excluded.published_at,
        thumbnail_url = excluded.thumbnail_url, view_count = excluded.view_count, duration_seconds = excluded.duration_seconds,
        chapters = excluded.chapters, synced_at = excluded.synced_at`,
   );

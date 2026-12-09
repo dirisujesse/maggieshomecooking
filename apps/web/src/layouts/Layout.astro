@@ -8,14 +8,17 @@ interface Props {
   image?: string | null;
   /** Hide from search engines (e.g. the basket). */
   noindex?: boolean;
+  /** Open Graph type: "article" for posts. */
+  type?: "website" | "article";
 }
 
 const SITE_NAME = "Maggie’s Home Cooking";
 const {
   title,
   description = "Healthy, wholesome home cooking for the whole family. New recipes every Friday.",
-  image,
+  image = "/images/share.jpg",
   noindex = false,
+  type = "website",
 } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE_NAME}` : `${SITE_NAME} — Healthy home cooking for the whole family`;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
@@ -34,6 +37,8 @@ const ogImage = image ? new URL(image, Astro.site ?? Astro.url).toString() : und
     <meta name="theme-color" content="#DC3727" />
     {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:type" content={type} />
+    <meta property="og:locale" content="en_NG" />
     <meta property="og:title" content={title ?? SITE_NAME} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
