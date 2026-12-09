@@ -99,7 +99,7 @@ Every three hours the website Worker checks YouTube for new uploads (`triggers.c
 pnpm --filter @maggies/admin run deploy
 ```
 
-This builds the app and runs `cf deploy` (sign in first: `npx cf auth --help` lists the options). Its settings live in `apps/admin/cloudflare.config.ts`: the `maggies-admin` Worker claims `admin.maggieshomecooking.com` as a custom domain. The dashboard is its own Worker rather than a Pages project, because the SvelteKit Cloudflare adapter now builds Workers only.
+This builds the app and runs `cf deploy` (sign in first with `npx cf auth login`). Its settings live in `apps/admin/cloudflare.config.ts`: the `maggies-admin` Worker claims `admin.maggieshomecooking.com` as a custom domain. The dashboard is its own Worker rather than a Pages project, because the SvelteKit Cloudflare adapter now builds Workers only.
 
 ### 5. Lock the dashboard with Cloudflare Access
 
