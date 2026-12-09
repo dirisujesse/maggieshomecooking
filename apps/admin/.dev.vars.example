@@ -1,0 +1,5 @@
+# Copy to .dev.vars (git-ignored) to try YouTube sync locally.
+# In production these are secrets on the Pages project:
+#   npx wrangler pages secret put YOUTUBE_API_KEY --project-name maggies-admin
+YOUTUBE_API_KEY=
+YOUTUBE_CHANNEL_ID=

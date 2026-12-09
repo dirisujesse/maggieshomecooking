@@ -1,0 +1,117 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import BlogCard from "../../components/BlogCard.astro";
+import NewsletterForm from "../../components/NewsletterForm.astro";
+import { listCollections, listLivePosts } from "@maggies/core/db";
+import { db, siteSettings } from "../../lib/db";
+
+const PER_PAGE = 12;
+const params = Astro.url.searchParams;
+const DB = db();
+const collections = await listCollections(DB);
+const collection = collections.find((c) => c.slug === params.get("collection")) ?? null;
+const page = Math.max(1, Math.min(50, Number(params.get("page")) || 1));
+
+const [settings, { posts, total }] = await Promise.all([
+  siteSettings(),
+  listLivePosts(DB, { collection: collection?.slug, limit: PER_PAGE * page }),
+]);
+
+const base = collection ? `/blog?collection=${collection.slug}&` : "/blog?";
+---
+
+<Layout title="Blog" description="Written recipes, shopping lists and notes from Maggie’s kitchen.">
+  <SiteHeader slot="header" channelUrl={settings.channel_url} />
+
+  <section class="container intro">
+    <span class="eyebrow">The blog</span>
+    <h1 class="h-page">{collection ? collection.name : "Written recipes & notes"}</h1>
+    <p class="lede">Every recipe from the videos, written down — plus stories from home.</p>
+    <nav class="filter-pills" aria-label="Filter by collection">
+      <a class="pill" href="/blog" aria-current={!collection ? "true" : undefined}>All posts</a>
+      {
+        collections.map((c) => (
+          <a class="pill" href={`/blog?collection=${c.slug}`} aria-current={collection?.slug === c.slug ? "true" : undefined}>
+            {c.name}
+          </a>
+        ))
+      }
+    </nav>
+  </section>
+
+  <section class="container list">
+    {
+      posts.length ? (
+        <div class="grid" style="--min: 320px">
+          {posts.map((post) => (
+            <BlogCard post={post} />
+          ))}
+        </div>
+      ) : (
+        <p class="empty">Nothing in this collection yet — check back on Friday.</p>
+      )
+    }
+    {
+      total > posts.length && (
+        <div class="more">
+          <a class="btn btn--outline" href={`${base}page=${page + 1}`}>
+            Load more
+          </a>
+        </div>
+      )
+    }
+  </section>
+
+  <section class="band">
+    <div class="newsletter-section">
+      <h2>Friday’s recipe, in your inbox</h2>
+      <p class="lede">One email a week with the new video, the written recipe and a shopping list.</p>
+      <NewsletterForm source="blog" />
+    </div>
+  </section>
+
+  <SiteFooter slot="footer" settings={settings} />
+</Layout>
+
+<style>
+  .intro {
+    padding-top: 64px;
+    padding-bottom: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .intro .lede {
+    max-width: 640px;
+  }
+  .intro .filter-pills {
+    padding-top: 16px;
+  }
+  .list {
+    padding-bottom: 88px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .more {
+    display: flex;
+    justify-content: center;
+    padding-top: 16px;
+  }
+  .newsletter-section {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 88px var(--mh-gutter);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+  .newsletter-section h2 {
+    font-size: clamp(32px, 4vw, 40px);
+    letter-spacing: -0.02em;
+  }
+</style>

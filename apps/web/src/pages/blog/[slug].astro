@@ -1,0 +1,734 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import RecipeCard from "../../components/RecipeCard.astro";
+import ShortCard from "../../components/ShortCard.astro";
+import NewsletterForm from "../../components/NewsletterForm.astro";
+import Icon from "../../components/Icon.astro";
+import type { Product } from "@maggies/core";
+import { formatDate, formatTimestamp, minutesLabel } from "@maggies/core";
+import { getLivePostBySlug, getProductBySlug, listLivePosts } from "@maggies/core/db";
+import { db, siteSettings } from "../../lib/db";
+import { hasRecipe, postImage } from "../../lib/posts";
+import { productSlugs, renderBody } from "../../lib/body";
+
+const DB = db();
+const post = await getLivePostBySlug(DB, Astro.params.slug ?? "");
+if (!post) return Astro.rewrite("/404");
+
+const slugs = productSlugs(post.bodyHtml);
+const [settings, sameCollection, products] = await Promise.all([
+  siteSettings(),
+  post.collectionSlug
+    ? listLivePosts(DB, { collection: post.collectionSlug, excludeId: post.id, limit: 2 })
+    : Promise.resolve({ posts: [], total: 0 }),
+  Promise.all(slugs.map((slug) => getProductBySlug(DB, slug))),
+]);
+const related =
+  sameCollection.posts.length >= 2
+    ? sameCollection.posts
+    : [
+        ...sameCollection.posts,
+        ...(await listLivePosts(DB, { excludeId: post.id, limit: 4 })).posts.filter(
+          (p) => !sameCollection.posts.some((s) => s.id === p.id),
+        ),
+      ].slice(0, 2);
+
+const video = post.video;
+const recipe = hasRecipe(post) ? post.recipe : null;
+const image = postImage(post);
+const body = renderBody(post.bodyHtml, {
+  chapters: video?.chapters ?? [],
+  hasVideo: Boolean(video),
+  products: new Map(products.filter((p): p is Product => Boolean(p)).map((p) => [p.slug, p])),
+});
+const relatedTitle = post.collection ? `More from the ${post.collection.name.toLowerCase()}` : "More from the kitchen";
+const ingredientLine = (i: { amount: string; item: string }) => [i.amount, i.item].filter(Boolean).join(" ");
+
+const jsonLd = recipe
+  ? {
+      "@context": "https://schema.org",
+      "@type": "Recipe",
+      name: post.title,
+      description: post.summary,
+      image: image ? new URL(image, Astro.url).toString() : undefined,
+      author: { "@type": "Person", name: settings.owner_name ?? "Maggie" },
+      datePublished: post.publishAt,
+      prepTime: recipe.prepMinutes ? `PT${recipe.prepMinutes}M` : undefined,
+      cookTime: recipe.cookMinutes ? `PT${recipe.cookMinutes}M` : undefined,
+      recipeYield: recipe.serves ? String(recipe.serves) : undefined,
+      recipeIngredient: recipe.ingredients.map(ingredientLine),
+      recipeInstructions: recipe.steps.map((s) => ({ "@type": "HowToStep", text: s.text })),
+      video: video
+        ? {
+            "@type": "VideoObject",
+            name: video.title,
+            thumbnailUrl: video.thumbnailUrl,
+            uploadDate: video.publishedAt,
+            embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtubeId}`,
+            description: post.summary || video.title,
+          }
+        : undefined,
+    }
+  : null;
+---
+
+<Layout title={post.title} description={post.summary || undefined} image={image}>
+  {jsonLd && <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+  <SiteHeader slot="header" channelUrl={settings.channel_url} />
+
+  <section class="title">
+    <nav aria-label="Breadcrumb" class="crumbs">
+      <a href="/blog">Blog</a>
+      {
+        post.collection && (
+          <>
+            <span aria-hidden="true">/</span>
+            <a href={`/recipes?collection=${post.collection.slug}`}>{post.collection.name}</a>
+          </>
+        )
+      }
+    </nav>
+    <h1>{post.title}</h1>
+    {post.summary && <p class="lede title__summary">{post.summary}</p>}
+    <div class="meta">
+      <span class="meta__author"><span class="meta__avatar" aria-hidden="true">M</span>By {settings.owner_name ?? "Maggie"}</span>
+      <span>{formatDate(post.publishAt)}</span>
+      {
+        (video || post.shorts.length > 0) && (
+          <span class="chip chip--tomato meta__chip">
+            <Icon name="play" size={12} />
+            {video ? "From the video" : "From the Shorts"}
+          </span>
+        )
+      }
+      {post.sponsored && <span class="chip">{post.sponsorName ? `In partnership with ${post.sponsorName}` : "Sponsored"}</span>}
+    </div>
+  </section>
+
+  {
+    (video || image) && (
+      <section class="player-wrap">
+        {video ? (
+          <div id="video" class="player" data-video={video.youtubeId} data-title={video.title}>
+            {image && <img src={image} alt={`Video: ${post.title}`} />}
+            <button type="button" class="player__play" data-play aria-label="Play video">
+              <Icon name="play-round" size={34} color="#FFFFFF" />
+            </button>
+            <noscript>
+              <a class="player__fallback" href={`https://www.youtube.com/watch?v=${video.youtubeId}`}>
+                Watch on YouTube
+              </a>
+            </noscript>
+          </div>
+        ) : (
+          <div class="player">{image && <img src={image} alt="" />}</div>
+        )}
+        <div class="actions">
+          {recipe && (
+            <a class="btn btn--dark btn--md" href="#recipe">
+              <Icon name="arrow-down" />
+              Jump to recipe
+            </a>
+          )}
+          {recipe && (
+            <button type="button" class="btn btn--soft btn--md" data-print>
+              <Icon name="print" />
+              Print recipe
+            </button>
+          )}
+          {recipe?.shoppingList && recipe.ingredients.length > 0 && (
+            <button type="button" class="btn btn--soft btn--md" data-shopping-list>
+              <Icon name="bag" />
+              Shopping list
+            </button>
+          )}
+          <button type="button" class="btn btn--soft btn--md" data-share>
+            <Icon name="share" />
+            Share
+          </button>
+        </div>
+      </section>
+    )
+  }
+
+  <section class="container body">
+    <article class="prose" set:html={body} />
+    {
+      recipe && (
+        <aside id="recipe" class="recipe-card" aria-label="Recipe card" data-recipe-key={post.slug}>
+          <div class="recipe-card__head">
+            <span class="recipe-card__kicker">Recipe card</span>
+            <span class="recipe-card__name">{post.title}</span>
+          </div>
+          <div class="recipe-card__facts">
+            <div>
+              <span>Prep</span>
+              <strong>{minutesLabel(recipe.prepMinutes)}</strong>
+            </div>
+            <div>
+              <span>Cook</span>
+              <strong>{minutesLabel(recipe.cookMinutes)}</strong>
+            </div>
+            <div>
+              <span>Serves</span>
+              <strong>{recipe.serves ?? "—"}</strong>
+            </div>
+          </div>
+          {recipe.ingredients.length > 0 && (
+            <div class="recipe-card__ingredients">
+              <h2>Ingredients</h2>
+              <div class="ingredients">
+                {recipe.ingredients.map((ingredient) => (
+                  <label>
+                    <input type="checkbox" data-ingredient={ingredientLine(ingredient)} />
+                    <span>
+                      {ingredient.amount && <strong>{ingredient.amount}</strong>} {ingredient.item}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {recipe.shoppingList && (
+                <button type="button" class="btn btn--dark btn--md" data-shopping-list>
+                  Add to shopping list
+                </button>
+              )}
+            </div>
+          )}
+        </aside>
+      )
+    }
+  </section>
+
+  {
+    recipe && recipe.steps.length > 0 && (
+      <section class="band">
+        <div class="method">
+          <h2>Method</h2>
+          <ol>
+            {recipe.steps.map((step, index) => (
+              <li>
+                <span class="method__num">{index + 1}</span>
+                <div>
+                  <span class="method__text">{step.text}</span>
+                  {video && step.at != null && (
+                    <a href="#video" data-seek={step.at}>
+                      Watch this step · {formatTimestamp(step.at)}
+                    </a>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    )
+  }
+
+  {
+    post.shorts.length > 0 && (
+      <section class="container shorts">
+        <h2 class="h-sub">{video ? "Shorts from this recipe" : "Watch the Shorts"}</h2>
+        <div class="grid grid--fill" style="--min: 160px; --gap: 18px">
+          {post.shorts.map((short) => (
+            <ShortCard short={short} size="sm" />
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="container related">
+    <h2 class="related__title">{relatedTitle}</h2>
+    <div class="grid" style="--min: 320px; --gap: 24px">
+      {related.map((p) => <RecipeCard post={p} variant="plain" />)}
+      <div class="related__newsletter">
+        <span>Get Friday’s recipe by email</span>
+        <NewsletterForm source="post" variant="tile" />
+      </div>
+    </div>
+  </section>
+
+  <SiteFooter slot="footer" settings={settings} />
+</Layout>
+
+<style>
+  .title {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 56px var(--mh-gutter) 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    text-align: center;
+    align-items: center;
+  }
+  .crumbs {
+    display: flex;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--mh-text-muted);
+  }
+  .title h1 {
+    font-size: clamp(40px, 5vw, 62px);
+    letter-spacing: -0.025em;
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+  .title__summary {
+    max-width: 640px;
+    font-size: 19px;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px 20px;
+    font-size: 14px;
+    color: var(--mh-text-muted);
+  }
+  .meta__author {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .meta__avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .meta__chip {
+    font-size: 14px;
+  }
+
+  .player-wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 0 var(--mh-gutter) 24px;
+  }
+  .player {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--mh-cocoa);
+    box-shadow: 0 30px 60px -30px rgba(80, 20, 10, 0.5);
+  }
+  .player img,
+  .player :global(iframe) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: 0;
+  }
+  .player__play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--mh-tomato);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    transition: transform 0.15s ease;
+  }
+  .player__play:hover {
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+  .player__fallback {
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    color: var(--mh-white);
+    font-weight: 700;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    padding-top: 20px;
+  }
+
+  .body {
+    padding-top: 48px;
+    padding-bottom: 64px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 48px;
+    align-items: flex-start;
+  }
+  .prose {
+    flex: 999 1 560px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    font-size: 18px;
+    line-height: 1.75;
+    color: var(--mh-text-body);
+  }
+  .prose :global(> p:first-child::first-letter) {
+    float: left;
+    font-family: var(--mh-font-display);
+    font-size: 72px;
+    line-height: 0.85;
+    font-weight: 600;
+    color: var(--mh-tomato);
+    padding: 8px 10px 0 0;
+  }
+  .prose :global(h2) {
+    margin: 16px 0 0;
+    font-size: 30px;
+    line-height: 1.2;
+    color: var(--mh-cocoa);
+  }
+  .prose :global(h3) {
+    margin: 8px 0 0;
+    font-size: 23px;
+    line-height: 1.25;
+    color: var(--mh-cocoa);
+  }
+  .prose :global(ul),
+  .prose :global(ol:not(.chapters)) {
+    margin: 0;
+    padding-left: 1.3em;
+  }
+  .prose :global(img) {
+    border-radius: var(--mh-radius-md);
+    height: auto;
+  }
+  .prose :global(blockquote) {
+    margin: 0;
+    padding-left: 20px;
+    border-left: 4px solid var(--mh-tomato);
+    font-family: var(--mh-font-display);
+    font-size: 22px;
+  }
+  .prose :global(.chapters) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--mh-line);
+    border-radius: 18px;
+    background: var(--mh-white);
+    overflow: hidden;
+  }
+  .prose :global(.chapters li) {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--mh-line-soft);
+  }
+  .prose :global(.chapters li:last-child) {
+    border-bottom: 0;
+  }
+  .prose :global(.chapters li > :first-child) {
+    min-width: 64px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .prose :global(.tip) {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    padding: 24px;
+    border-radius: 18px;
+    background: var(--mh-pepper-tint);
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  .prose :global(.tip svg) {
+    flex: none;
+    margin-top: 3px;
+    color: var(--mh-pepper-icon);
+  }
+  .prose :global(.tip > div) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .prose :global(.tip strong:first-child) {
+    color: var(--mh-cocoa);
+  }
+  .prose :global(.product-block) {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    padding: 14px;
+    border-radius: 18px;
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    text-decoration: none;
+    color: var(--mh-cocoa);
+  }
+  .prose :global(.product-block__image) {
+    flex: none;
+    width: 96px;
+    aspect-ratio: 1;
+    border-radius: 12px;
+    background: var(--mh-chip);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    text-align: center;
+    color: var(--mh-text-muted);
+    line-height: 1.3;
+    padding: 6px;
+  }
+  .prose :global(.product-block__image img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .prose :global(.product-block__text) {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.4;
+  }
+  .prose :global(.product-block__kicker) {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--mh-tomato-deep);
+  }
+  .prose :global(.product-block__price) {
+    color: var(--mh-tomato-deep);
+    font-weight: 700;
+  }
+
+  .recipe-card {
+    flex: 1 1 380px;
+    min-width: 0;
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    border-radius: 24px;
+    overflow: hidden;
+    scroll-margin-top: 24px;
+  }
+  .recipe-card__head {
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .recipe-card__kicker {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .recipe-card__name {
+    font-family: var(--mh-font-display);
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .recipe-card__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--mh-line-soft);
+  }
+  .recipe-card__facts > div {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+    border-right: 1px solid var(--mh-line-soft);
+  }
+  .recipe-card__facts > div:last-child {
+    border-right: 0;
+  }
+  .recipe-card__facts span {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--mh-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .recipe-card__facts strong {
+    font-size: 18px;
+  }
+  .recipe-card__ingredients {
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .recipe-card__ingredients h2 {
+    font-size: 22px;
+  }
+  .ingredients {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .ingredients label {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .ingredients strong {
+    font-weight: 600;
+  }
+  .ingredients input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--mh-tomato);
+    margin: 2px 0 0;
+    flex: none;
+  }
+  .ingredients input:checked + span {
+    color: var(--mh-text-muted);
+    text-decoration: line-through;
+  }
+
+  .method {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 72px var(--mh-gutter);
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .method h2 {
+    font-size: 40px;
+    letter-spacing: -0.02em;
+  }
+  .method ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .method li {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+  .method__num {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mh-font-display);
+    font-weight: 700;
+    font-size: 20px;
+  }
+  .method li > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .method__text {
+    font-size: 18px;
+    line-height: 1.65;
+  }
+  .method li a {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .shorts {
+    padding-top: 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .related {
+    padding-top: 72px;
+    padding-bottom: 88px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .related__title {
+    font-size: 34px;
+  }
+  .related__newsletter {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    padding: 28px;
+    border-radius: var(--mh-radius-md);
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+  }
+  .related__newsletter > span {
+    font-family: var(--mh-font-display);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  @media print {
+    :global(.site-header),
+    :global(.footer),
+    :global(.skip-link),
+    .player-wrap,
+    .related,
+    .shorts,
+    .crumbs,
+    .recipe-card__ingredients .btn {
+      display: none !important;
+    }
+    .body {
+      display: block;
+      padding: 0;
+    }
+    .recipe-card {
+      border: 1px solid #999;
+      margin-top: 24px;
+      break-inside: avoid;
+    }
+    .recipe-card__head {
+      background: none;
+      color: #000;
+      border-bottom: 1px solid #999;
+    }
+    .method {
+      padding: 24px 0;
+    }
+    :global(body) {
+      background: #fff;
+    }
+  }
+</style>

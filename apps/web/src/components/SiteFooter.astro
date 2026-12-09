@@ -1,0 +1,163 @@
+---
+import markUrl from "@maggies/brand/assets/mark.svg?url";
+import wordmarkWhiteUrl from "@maggies/brand/assets/wordmark-white.svg?url";
+import type { Settings } from "@maggies/core";
+
+interface Props {
+  settings: Settings;
+  /** `full` is the home page footer; the others are the slim page footers. */
+  variant?: "full" | "slim" | "shop" | "deep";
+}
+
+const { settings, variant = "slim" } = Astro.props;
+const year = new Date().getFullYear();
+const social = [
+  { label: "YouTube", href: settings.channel_url },
+  { label: "Facebook", href: settings.facebook_url },
+  { label: "Substack", href: settings.substack_url },
+].filter((link): link is { label: string; href: string } => Boolean(link.href));
+const mediaKit = settings.media_kit_url;
+---
+
+{
+  variant === "full" ? (
+    <footer class="footer">
+      <div class="container footer__full">
+        <div class="footer__cols">
+          <div class="footer__brand">
+            <span class="footer__logo">
+              <img src={markUrl} alt="" width="44" height="44" />
+              <img src={wordmarkWhiteUrl} alt="Maggie’s Home Cooking" width="115" height="46" />
+            </span>
+            <p>Healthy, wholesome home cooking. New recipes every Friday.</p>
+          </div>
+          <nav aria-label="Explore" class="footer__col">
+            <span class="footer__label">Explore</span>
+            <a href="/recipes">Recipes &amp; videos</a>
+            <a href="/blog">Blog</a>
+            <a href="/shop">Shop</a>
+          </nav>
+          <nav aria-label="Work with us" class="footer__col">
+            <span class="footer__label">Work with us</span>
+            <a href="/partner">Brand partnerships</a>
+            {mediaKit && <a href={mediaKit}>Media kit</a>}
+            <a href="/partner#support">Support the kitchen</a>
+          </nav>
+          <nav aria-label="Follow" class="footer__col">
+            <span class="footer__label">Follow</span>
+            {social.map((link) => (
+              <a href={link.href} rel="noopener">
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <div class="footer__legal">
+          <span>© {year} Maggie’s Home Cooking</span>
+          <span>Privacy · Terms</span>
+        </div>
+      </div>
+    </footer>
+  ) : (
+    <footer class:list={["footer", { "footer--deep": variant === "deep" }]}>
+      <div class="container footer__slim">
+        <span>© {year} Maggie’s Home Cooking</span>
+        <span class="footer__links">
+          {variant === "shop" ? (
+            <>
+              <a href="/shop#delivery">Delivery &amp; returns</a>
+              {settings.contact_email && <a href={`mailto:${settings.contact_email}`}>Contact</a>}
+            </>
+          ) : (
+            social.map((link) => (
+              <a href={link.href} rel="noopener">
+                {link.label}
+              </a>
+            ))
+          )}
+        </span>
+      </div>
+    </footer>
+  )
+}
+
+<style>
+  .footer {
+    background: var(--mh-cocoa);
+    color: var(--mh-on-dark-muted);
+    font-size: 14px;
+  }
+  .footer--deep {
+    background: var(--mh-cocoa-deep);
+  }
+  .footer a {
+    color: var(--mh-on-dark);
+  }
+  .footer a:hover {
+    color: var(--mh-white);
+  }
+  .footer__slim {
+    padding-top: 28px;
+    padding-bottom: 28px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .footer__links {
+    display: flex;
+    gap: 20px;
+  }
+  .footer__full {
+    padding-top: 64px;
+    padding-bottom: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    color: var(--mh-on-dark);
+  }
+  .footer__cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 40px;
+  }
+  .footer__brand {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .footer__logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .footer__logo img {
+    display: block;
+    flex: none;
+  }
+  .footer__col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 15px;
+  }
+  .footer__label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mh-pepper);
+  }
+  .footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 24px;
+    border-top: 1px solid rgba(241, 230, 218, 0.18);
+    font-size: 14px;
+    color: var(--mh-on-dark-muted);
+  }
+</style>

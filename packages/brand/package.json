@@ -1,0 +1,9 @@
+{
+  "name": "@maggies/brand",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./assets/*": "./assets/*"
+  }
+}

@@ -1,0 +1,480 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Icon from "../components/Icon.astro";
+import markWhiteUrl from "@maggies/brand/assets/mark-white.svg?url";
+import { PARTNERSHIP_FORMATS, formatCount, formatNaira } from "@maggies/core";
+import { siteSettings } from "../lib/db";
+import type { IconName } from "../lib/icons";
+
+const settings = await siteSettings();
+const kobo = (key: string) => (settings[key] ? Number(settings[key]) : null);
+const from = (key: string) => {
+  const value = kobo(key);
+  return value ? `From ${formatNaira(value)}` : "Rates on request";
+};
+const count = (key: string) => (settings[key] && Number(settings[key]) ? formatCount(Number(settings[key])) : null);
+
+const stats = [
+  { label: "Videos published", value: settings.channel_video_count || null },
+  { label: "Subscribers", value: count("channel_subscriber_count") },
+  settings.channel_monthly_views
+    ? { label: "Monthly views", value: count("channel_monthly_views") }
+    : { label: "Total views", value: count("channel_view_count") },
+  { label: "New uploads", value: "Fridays" },
+].filter((s) => s.value);
+
+const packages: { icon: IconName; title: string; text: string; price: string; dark?: boolean }[] = [
+  { icon: "youtube", title: "Sponsored recipe", text: "A full Friday video built around your product, plus the written recipe on the blog.", price: from("rate_sponsored_recipe_kobo") },
+  { icon: "plus-circle", title: "Product integration", text: "A natural 60–90 second feature inside an upcoming recipe.", price: from("rate_product_integration_kobo") },
+  { icon: "phone-play", title: "Shorts & Reels bundle", text: "Three quick vertical videos across YouTube Shorts and Facebook.", price: from("rate_shorts_bundle_kobo") },
+  { icon: "star", title: "Series partner", text: "Present a whole collection — like the Christmas kitchen or the Postpartum kitchen.", price: "Let’s talk", dark: true },
+];
+
+const steps = [
+  { title: "Tell us about your brand", text: "Send the form below with your product, timing and budget." },
+  { title: "Agree the recipe", text: "Maggie suggests dishes that genuinely fit your product." },
+  { title: "Cook, film, publish", text: "You review the cut before it goes live on a Friday." },
+  { title: "See the results", text: "A short report of views, watch time and clicks after 30 days." },
+];
+
+const budgets = (settings.budget_ranges ?? "")
+  .split("\n")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+const tiers = [
+  { key: "once", title: "A cup of zobo", period: "once", text: "A one-off thank-you towards next Friday’s ingredients.", cta: "Give once" },
+  { key: "friend", title: "Kitchen friend", period: "/ month", text: "Your name in the video credits and the monthly shopping list a week early.", cta: "Join monthly", loved: true },
+  { key: "family", title: "Kitchen family", period: "/ month", text: "Everything in Kitchen friend, plus vote on upcoming recipes.", cta: "Join monthly" },
+].map((tier) => ({
+  ...tier,
+  amount: kobo(`support_${tier.key}_amount_kobo`),
+  url: settings[`support_${tier.key}_url`] || null,
+}));
+const mediaKit = settings.media_kit_url;
+const email = settings.partnerships_email;
+---
+
+<Layout title="Partner with us" description="Sponsored recipes, product integrations and series partnerships with Maggie’s Home Cooking.">
+  <section class="hero">
+    <img src={markWhiteUrl} alt="" aria-hidden="true" class="hero__mark" />
+    <SiteHeader variant="red" action="none" channelUrl={settings.channel_url} />
+    <div class="container hero__inner">
+      <span class="eyebrow hero__eyebrow">Brand partnerships</span>
+      <h1>Get your product into a real family kitchen.</h1>
+      <p>
+        Maggie cooks wholesome Nigerian and everyday recipes for families and new mums. Partner on a recipe, a series or a
+        season — made with the same care as everything else on the channel.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--white" href="#enquire">Start an enquiry</a>
+        {
+          mediaKit && (
+            <a class="btn btn--ghost-light" href={mediaKit}>
+              <Icon name="download" />
+              Media kit (PDF)
+            </a>
+          )
+        }
+      </div>
+      <dl class="stats">
+        {
+          stats.map((stat) => (
+            <div>
+              <dt>{stat.label}</dt>
+              <dd>{stat.value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  <section class="container section">
+    <div class="section-head__titles narrow">
+      <span class="eyebrow">Ways to partner</span>
+      <h2 class="h-section">Pick a format, or build your own</h2>
+    </div>
+    <div class="grid" style="--min: 260px; --gap: 20px">
+      {
+        packages.map((pkg) => (
+          <div class:list={["package", { "package--dark": pkg.dark }]}>
+            <Icon name={pkg.icon} size={32} color={pkg.dark ? "var(--mh-pepper)" : "var(--mh-tomato)"} />
+            <h3>{pkg.title}</h3>
+            <p>{pkg.text}</p>
+            <span class="package__price">{pkg.price}</span>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="container how">
+      <h2 class="h-section">How a partnership works</h2>
+      <ol class="grid" style="--min: 240px">
+        {
+          steps.map((step, i) => (
+            <li>
+              <span class="how__num">{String(i + 1).padStart(2, "0")}</span>
+              <strong>{step.title}</strong>
+              <span>{step.text}</span>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id="enquire" class="container enquire">
+    <div class="enquire__copy">
+      <h2 class="h-section">Start an enquiry</h2>
+      <p class="lede">
+        {settings.reply_days ? `We reply within ${settings.reply_days} working days.` : "We read every enquiry and reply personally."}
+        {
+          email && (
+            <>
+              {" "}Prefer email? Write to <a href={`mailto:${email}`}>{email}</a>.
+            </>
+          )
+        }
+      </p>
+    </div>
+    <form class="enquire__form" method="post" action="/api/enquiries" data-api-form data-success="Thank you — your enquiry is with Maggie.">
+      <label class="field-label">Your name<input class="field" type="text" name="contactName" autocomplete="name" required maxlength="120" /></label>
+      <label class="field-label">Brand or company<input class="field" type="text" name="brand" autocomplete="organization" required maxlength="120" /></label>
+      <label class="field-label">Work email<input class="field" type="email" name="email" autocomplete="email" required maxlength="200" /></label>
+      <label class="field-label"
+        >Format<select class="field" name="format">
+          {PARTNERSHIP_FORMATS.map((f) => <option>{f}</option>)}
+        </select></label
+      >
+      <label class="field-label"
+        >Budget range
+        {
+          budgets.length ? (
+            <select class="field" name="budget">
+              {budgets.map((b) => (
+                <option>{b}</option>
+              ))}
+            </select>
+          ) : (
+            <input class="field" type="text" name="budget" maxlength="120" placeholder="e.g. ₦500,000" />
+          )
+        }
+      </label>
+      <label class="field-label">Ideal publish date<input class="field" type="date" name="publishDate" /></label>
+      <label class="field-label full"
+        >Tell us about your product<textarea class="field" name="message" rows="4" required maxlength="4000"></textarea></label
+      >
+      <!-- Bots fill every field; people never see this one. -->
+      <input type="text" name="website" tabindex="-1" autocomplete="off" class="sr-only" aria-hidden="true" />
+      <button type="submit" class="btn btn--primary enquire__submit">Send enquiry</button>
+      <p class="form-status full" data-form-status aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="support" class="support">
+    <div class="container section">
+      <div class="section-head__titles narrow">
+        <span class="eyebrow support__eyebrow">For viewers</span>
+        <h2 class="h-section">Support the kitchen</h2>
+        <p class="support__lede">Love the recipes? Chip in for ingredients and help keep every recipe free.</p>
+      </div>
+      <div class="grid" style="--min: 300px; --gap: 20px">
+        {
+          tiers.map((tier) => (
+            <div class:list={["tier", { "tier--loved": tier.loved }]}>
+              {tier.loved && <span class="tier__badge">Most loved</span>}
+              <h3>{tier.title}</h3>
+              <span class="tier__amount">
+                {tier.amount ? formatNaira(tier.amount) : "Any amount"} <span>{tier.period}</span>
+              </span>
+              <p>{tier.text}</p>
+              {tier.url ? (
+                <a class="tier__cta" href={tier.url} rel="noopener">
+                  {tier.cta}
+                </a>
+              ) : (
+                <span class="tier__cta" aria-disabled="true">
+                  Coming soon
+                </span>
+              )}
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <SiteFooter slot="footer" settings={settings} variant="deep" />
+</Layout>
+
+<style>
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+  }
+  .hero__mark {
+    position: absolute;
+    right: -120px;
+    bottom: -160px;
+    width: 620px;
+    height: 620px;
+    opacity: 0.12;
+  }
+  .hero__inner {
+    position: relative;
+    padding-top: 72px;
+    padding-bottom: 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .hero__eyebrow {
+    color: var(--mh-white);
+    letter-spacing: 0.16em;
+  }
+  .hero h1 {
+    max-width: 880px;
+    font-size: clamp(44px, 6vw, 80px);
+    letter-spacing: -0.03em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+  .hero p {
+    max-width: 620px;
+    font-size: 19px;
+    line-height: 1.6;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .stats {
+    margin: 24px 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 1px;
+    background: rgba(255, 255, 255, 0.28);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .stats div {
+    background: var(--mh-tomato-panel);
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 4px;
+  }
+  .stats dt {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .stats dd {
+    margin: 0;
+    font-family: var(--mh-font-display);
+    font-size: 40px;
+    font-weight: 600;
+  }
+  .narrow {
+    max-width: 640px;
+  }
+  .package {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 28px;
+    border-radius: var(--mh-radius-lg);
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+  }
+  .package h3 {
+    font-size: 23px;
+  }
+  .package p {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--mh-text-soft);
+  }
+  .package__price {
+    margin-top: auto;
+    font-weight: 800;
+    color: var(--mh-tomato-deep);
+  }
+  .package--dark {
+    background: var(--mh-cocoa);
+    border-color: var(--mh-cocoa);
+    color: var(--mh-white);
+  }
+  .package--dark p {
+    color: var(--mh-on-dark-soft);
+  }
+  .package--dark .package__price {
+    color: var(--mh-pepper);
+  }
+  .how {
+    padding-top: 80px;
+    padding-bottom: 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+  }
+  .how ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .how li {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .how li strong {
+    font-size: 19px;
+  }
+  .how li > span:last-child {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--mh-text-soft);
+  }
+  .how__num {
+    font-family: var(--mh-font-display);
+    font-size: 52px;
+    font-weight: 600;
+    color: var(--mh-tomato);
+    line-height: 1;
+  }
+  .enquire {
+    padding-top: 88px;
+    padding-bottom: 88px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 48px;
+    align-items: flex-start;
+    scroll-margin-top: 0;
+  }
+  .enquire__copy {
+    flex: 1 1 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .enquire__copy .lede {
+    font-size: 17px;
+  }
+  .enquire__form {
+    flex: 999 1 560px;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: 18px;
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    border-radius: 24px;
+    padding: 32px;
+  }
+  .enquire__form textarea {
+    resize: vertical;
+  }
+  .full {
+    grid-column: 1 / -1;
+  }
+  .enquire__submit {
+    grid-column: 1 / -1;
+    justify-self: start;
+    font-weight: 800;
+  }
+  .support {
+    background: var(--mh-cocoa);
+    color: var(--mh-white);
+  }
+  .support .section {
+    gap: 36px;
+  }
+  .support__eyebrow {
+    color: var(--mh-pepper);
+  }
+  .support__lede {
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--mh-on-dark-soft);
+  }
+  .tier {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 28px;
+    border-radius: var(--mh-radius-lg);
+    background: var(--mh-cocoa-raised);
+    border: 1px solid var(--mh-cocoa-line);
+  }
+  .tier h3 {
+    font-size: 24px;
+  }
+  .tier p {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--mh-on-dark-soft);
+  }
+  .tier__amount {
+    font-size: 30px;
+    font-weight: 800;
+    color: var(--mh-pepper);
+  }
+  .tier__amount span {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--mh-on-dark-muted);
+  }
+  .tier__cta {
+    margin-top: auto;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 48px;
+    border-radius: var(--mh-radius-pill);
+    border: 1.5px solid var(--mh-white);
+    color: var(--mh-white);
+    text-decoration: none;
+    font-weight: 700;
+  }
+  .tier__cta:hover {
+    color: var(--mh-white);
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .tier__cta[aria-disabled="true"] {
+    opacity: 0.6;
+  }
+  .tier--loved {
+    background: var(--mh-tomato);
+    border-color: var(--mh-tomato);
+  }
+  .tier--loved p,
+  .tier--loved .tier__amount,
+  .tier--loved .tier__amount span {
+    color: var(--mh-white);
+  }
+  .tier--loved .tier__cta {
+    background: var(--mh-white);
+    color: var(--mh-tomato-deep);
+    border: 0;
+    font-weight: 800;
+  }
+  .tier__badge {
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: var(--mh-radius-pill);
+    background: var(--mh-pepper);
+    color: var(--mh-cocoa);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+</style>

@@ -1,0 +1,49 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { siteSettings } from "../lib/db";
+
+Astro.response.status = 404;
+const settings = await siteSettings();
+---
+
+<Layout title="Page not found" noindex>
+  <SiteHeader slot="header" channelUrl={settings.channel_url} />
+  <section class="container lost">
+    <span class="lost__marker">Oops!</span>
+    <h1 class="h-page">This page has left the kitchen.</h1>
+    <p class="lede">The recipe you’re looking for may have moved. Try the latest videos instead.</p>
+    <div class="lost__actions">
+      <a class="btn btn--primary" href="/recipes">Browse recipes</a>
+      <a class="btn btn--outline" href="/">Go home</a>
+    </div>
+  </section>
+  <SiteFooter slot="footer" settings={settings} />
+</Layout>
+
+<style>
+  .lost {
+    padding-top: 120px;
+    padding-bottom: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+  .lost__marker {
+    font-family: var(--mh-font-hand);
+    font-size: 32px;
+    padding: 8px 16px;
+    border-radius: var(--mh-radius-sm);
+    background: var(--mh-pepper);
+    transform: rotate(-4deg);
+  }
+  .lost__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+  }
+</style>

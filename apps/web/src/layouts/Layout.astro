@@ -1,0 +1,61 @@
+---
+import "../styles/global.css";
+import markUrl from "@maggies/brand/assets/mark.svg?url";
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string | null;
+  /** Hide from search engines (e.g. the basket). */
+  noindex?: boolean;
+}
+
+const SITE_NAME = "Maggie’s Home Cooking";
+const {
+  title,
+  description = "Healthy, wholesome home cooking for the whole family. New recipes every Friday.",
+  image,
+  noindex = false,
+} = Astro.props;
+const fullTitle = title ? `${title} · ${SITE_NAME}` : `${SITE_NAME} — Healthy home cooking for the whole family`;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
+const ogImage = image ? new URL(image, Astro.site ?? Astro.url).toString() : undefined;
+---
+
+<!doctype html>
+<html lang="en-NG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={markUrl} />
+    <meta name="theme-color" content="#DC3727" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={title ?? SITE_NAME} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=DM+Sans:opsz,wght@9..40,400..800&family=Permanent+Marker&display=swap"
+    />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <slot name="header" />
+    <main id="main">
+      <slot />
+    </main>
+    <slot name="footer" />
+    <script>
+      import "../scripts/site";
+    </script>
+  </body>
+</html>

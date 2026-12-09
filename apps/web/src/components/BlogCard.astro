@@ -1,0 +1,115 @@
+---
+import type { PostWithMedia } from "@maggies/core";
+import Icon from "./Icon.astro";
+import { postImage, postUrl } from "../lib/posts";
+
+interface Props {
+  post: PostWithMedia;
+}
+
+const { post } = Astro.props;
+const image = postImage(post);
+// Posts without a picture but with a cover label get the hand-lettered tile from the design.
+const story = !post.video && !post.shorts.length;
+const tile = !image || (story && post.coverLabel);
+const kicker = story
+  ? "Story · from Maggie"
+  : post.video
+    ? "Recipe · with video"
+    : "Recipe · with Shorts";
+---
+
+<a class:list={["card", "blog-card", { "blog-card--dark": tile }]} href={postUrl(post)}>
+  {
+    tile ? (
+      <span class="blog-card__tile" aria-hidden="true">
+        <span>{post.coverLabel ?? post.collection?.name ?? "From the kitchen"}</span>
+      </span>
+    ) : (
+      <img src={image} alt="" loading="lazy" decoding="async" />
+    )
+  }
+  <span class="blog-card__body">
+    <span class="blog-card__kicker">
+      {!story && <Icon name="play" size={14} />}
+      {kicker}
+    </span>
+    <span class="blog-card__title">{post.title}</span>
+    {post.summary && <span class="blog-card__summary">{post.summary}</span>}
+  </span>
+</a>
+
+<style>
+  .blog-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .blog-card img {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    display: block;
+  }
+  .blog-card__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 3 / 2;
+    background: var(--mh-tomato);
+    overflow: hidden;
+    padding: 16px;
+    text-align: center;
+  }
+  .blog-card__tile span {
+    font-family: var(--mh-font-hand);
+    font-size: clamp(36px, 4.4vw, 54px);
+    line-height: 1.05;
+    color: var(--mh-white);
+    transform: rotate(-4deg);
+  }
+  .blog-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 22px 24px 26px;
+  }
+  .blog-card__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--mh-tomato-deep);
+  }
+  .blog-card__title {
+    font-family: var(--mh-font-display);
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .blog-card__summary {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--mh-text-soft);
+  }
+  .blog-card--dark {
+    background: var(--mh-cocoa);
+    border-color: var(--mh-cocoa);
+    color: var(--mh-white);
+  }
+  .blog-card--dark:hover {
+    color: var(--mh-white);
+  }
+  .blog-card--dark .blog-card__kicker {
+    color: var(--mh-pepper);
+  }
+  .blog-card--dark .blog-card__summary {
+    color: var(--mh-on-dark-soft);
+  }
+</style>

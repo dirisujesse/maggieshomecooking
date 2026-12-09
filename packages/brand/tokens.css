@@ -1,0 +1,65 @@
+/*
+ * Maggie's Home Cooking — design tokens.
+ * Source: the "Colour & type" board of the brand kit. Shared by the website and the admin studio.
+ * Fonts are loaded by each app (Google Fonts: Fraunces, DM Sans, Permanent Marker).
+ */
+:root {
+  /* Core palette */
+  --mh-tomato: #dc3727; /* Primary · buttons, logo, big moments. White text 4.6:1, bold 16px+ */
+  --mh-tomato-deep: #b02a1c; /* Links, labels and small red text. 6.0:1 on cream */
+  --mh-tomato-darker: #7e1d13; /* Link hover */
+  --mh-tomato-ink: #9a2418; /* Text on tomato tint */
+  --mh-tomato-panel: #c72f20; /* Stat tiles on a tomato ground */
+  --mh-pepper: #ffc21a; /* Accent · swooshes, badges */
+  --mh-cocoa: #231f20; /* Text, footers, dark panels */
+  --mh-cocoa-deep: #1a0f0b;
+  --mh-cocoa-raised: #2f1f18;
+  --mh-cocoa-line: #4a3428;
+  --mh-dough: #fbf4ea; /* Page ground — use white for cards on it */
+  --mh-white: #ffffff;
+
+  /* Supporting tints */
+  --mh-tomato-tint: #fde8e5;
+  --mh-pepper-tint: #fff4d1; /* Tip boxes */
+  --mh-pepper-ink: #7a5200;
+  --mh-pepper-icon: #8a5a00;
+  --mh-chip: #f3ebdf; /* Placeholders, chips */
+  --mh-green: #245733; /* "Healthy" & success */
+  --mh-green-tint: #e6f0e8;
+  --mh-blue: #26456e;
+  --mh-blue-tint: #e8eef8;
+  --mh-line: #eadccb;
+  --mh-line-soft: #f1e6da;
+  --mh-field-line: #d9c7b3;
+
+  /* Text */
+  --mh-text: #231f20;
+  --mh-text-body: #3a2a22;
+  --mh-text-soft: #5e4a40;
+  --mh-text-muted: #6e5a4e; /* 5.9:1 on dough */
+  --mh-text-faint: #8a766a;
+  --mh-on-dark: #f1e6da;
+  --mh-on-dark-soft: #e9dccf;
+  --mh-on-dark-muted: #cdbbaa;
+
+  /* Admin surfaces */
+  --mh-admin-ground: #faf6f1;
+  --mh-admin-header: #fbf7f2;
+  --mh-admin-nav: #4a3a31;
+
+  /* Type */
+  --mh-font-display: "Fraunces", Georgia, serif;
+  --mh-font-body: "DM Sans", system-ui, sans-serif;
+  --mh-font-hand: "Permanent Marker", cursive;
+
+  /* Radii */
+  --mh-radius-pill: 999px;
+  --mh-radius-sm: 10px;
+  --mh-radius-md: 16px;
+  --mh-radius-lg: 22px;
+  --mh-radius-xl: 28px;
+
+  /* Layout */
+  --mh-container: 1200px;
+  --mh-gutter: 32px;
+}
