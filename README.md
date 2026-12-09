@@ -99,22 +99,18 @@ Locally, the code is also printed in the dev server’s log, so you don’t need
 
 ### Connect YouTube
 
-You need two values: a YouTube Data API key and the channel ID.
+The channel ID (`UCQk085C6AqIxqtP9sUAGqfQ`, Maggie’s Home Cooking) is already in both configs. The only thing to add is a YouTube Data API key, as a secret.
 
-**The API key**
+**Get the key**
 
 1. Go to console.cloud.google.com and sign in with any Google account. Create a project (any name).
 2. In **APIs & Services → Library**, search for **YouTube Data API v3** and press **Enable**.
 3. In **APIs & Services → Credentials**, press **Create credentials → API key** and copy the key.
 4. Optional but sensible: edit the key and, under API restrictions, allow only YouTube Data API v3.
 
-**The channel ID**
+**Add it to both Workers**
 
-Sign in to YouTube as the channel, open youtube.com/account_advanced and copy the **Channel ID** (it starts with `UC`).
-
-**Add them to both Workers**
-
-For `maggies-web` and for `maggies-admin`: Workers & Pages → the Worker → **Settings → Variables and Secrets → Add**. Type **Secret**, name `YOUTUBE_API_KEY`, paste the key; then again for `YOUTUBE_CHANNEL_ID`. Saving deploys them.
+For `maggies-web` and for `maggies-admin`: Workers & Pages → the Worker → **Settings → Variables and Secrets → Add**. Type **Secret**, name `YOUTUBE_API_KEY`, paste the key. Saving deploys it.
 
 Then press **Sync YouTube** in the dashboard. New long videos become draft posts with their chapters; new Shorts are suggested for the post they most likely belong to.
 

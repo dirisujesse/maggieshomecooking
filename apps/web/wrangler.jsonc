@@ -12,9 +12,11 @@
   "vars": {
     "SITE_URL": "https://maggieshomecooking.com",
     "ADMIN_URL": "https://admin.maggieshomecooking.com",
-    "EMAIL_FROM": "Maggie’s Home Cooking <hello@maggieshomecooking.com>"
+    "EMAIL_FROM": "Maggie’s Home Cooking <hello@maggieshomecooking.com>",
+    // The YouTube channel whose videos become posts. Public, so not a secret.
+    "YOUTUBE_CHANNEL_ID": "UCQk085C6AqIxqtP9sUAGqfQ"
   },
-  // YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are optional secrets, added in the Worker's settings.
+  // YOUTUBE_API_KEY is an optional secret, added in the Worker's settings.
   "send_email": [{ "name": "EMAIL" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "maggies-media" }],
   "d1_databases": [

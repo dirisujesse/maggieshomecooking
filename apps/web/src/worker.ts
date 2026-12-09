@@ -9,7 +9,7 @@ import { syncYouTube } from "@maggies/core/youtube";
 
 async function scheduledSync(env: Cloudflare.Env): Promise<void> {
   if (!env.YOUTUBE_API_KEY || !env.YOUTUBE_CHANNEL_ID) {
-    console.log("YouTube sync skipped: YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are not set.");
+    console.log("YouTube sync skipped: the YOUTUBE_API_KEY secret is not set.");
     return;
   }
   const result = await syncYouTube(env.DB, {

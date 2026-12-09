@@ -11,6 +11,6 @@ declare namespace Cloudflare {
     SITE_URL: string;
     ADMIN_URL: string;
     YOUTUBE_API_KEY?: string;
-    YOUTUBE_CHANNEL_ID?: string;
+    YOUTUBE_CHANNEL_ID: string;
   }
 }

@@ -22,9 +22,11 @@ export default defineConfig((ctx) => {
         ALLOWED_EMAIL_DOMAIN: bindings.text("maggieshomecooking.com"),
         // Studio admins, who can block people and reset their authenticator app. Comma-separated.
         SUPER_USERS: bindings.text("magdalene@maggieshomecooking.com,jesse@maggieshomecooking.com"),
-        // YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are optional secrets, added in the Worker's
-        // settings. They are not declared here because a declared secret must exist before
-        // the Worker's first deploy; without them the dashboard says YouTube isn't connected.
+        // The YouTube channel whose videos become posts. Public, so not a secret.
+        YOUTUBE_CHANNEL_ID: bindings.text("UCQk085C6AqIxqtP9sUAGqfQ"),
+        // YOUTUBE_API_KEY is an optional secret, added in the Worker's settings. It is not declared
+        // here because a declared secret must exist before the Worker's first deploy; without it
+        // the dashboard says YouTube isn't connected.
       },
     },
   };

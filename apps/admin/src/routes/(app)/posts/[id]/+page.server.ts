@@ -53,7 +53,7 @@ export const actions: Actions = {
 
 	resync: async () => {
 		if (!env.YOUTUBE_API_KEY || !env.YOUTUBE_CHANNEL_ID) {
-			return fail(400, { error: "YouTube isn’t connected yet. Add the YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID secrets to the dashboard’s Worker." });
+			return fail(400, { error: "YouTube isn’t connected yet. Add the YOUTUBE_API_KEY secret to the dashboard’s Worker." });
 		}
 		try {
 			await syncYouTube(env.DB, { apiKey: env.YOUTUBE_API_KEY, channelId: env.YOUTUBE_CHANNEL_ID, maxVideos: 50 });

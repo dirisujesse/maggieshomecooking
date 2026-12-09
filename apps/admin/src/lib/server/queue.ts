@@ -56,7 +56,7 @@ export const queueActions = {
 		const channelId = env.YOUTUBE_CHANNEL_ID;
 		if (!apiKey || !channelId) {
 			return fail(400, {
-				error: "YouTube isn’t connected yet. Add the YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID secrets to the dashboard’s Worker.",
+				error: "YouTube isn’t connected yet. Add the YOUTUBE_API_KEY secret to the dashboard’s Worker.",
 			});
 		}
 		try {

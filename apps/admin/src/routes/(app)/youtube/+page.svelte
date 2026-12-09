@@ -21,8 +21,7 @@
 
 {#if !data.connected}
 	<p class="notice">
-		YouTube isn’t connected yet. Add the <code>YOUTUBE_API_KEY</code> and <code>YOUTUBE_CHANNEL_ID</code> secrets to the dashboard’s and the
-		website’s Workers, then sync.
+		YouTube isn’t connected yet. Add the <code>YOUTUBE_API_KEY</code> secret to the dashboard’s and the website’s Workers, then sync.
 	</p>
 {/if}
 
