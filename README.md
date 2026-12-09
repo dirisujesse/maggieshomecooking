@@ -64,6 +64,8 @@ Both apps deploy from this repository with Workers Builds (Workers & Pages → C
 
 The project name must match the Worker name in the app’s config, or the build stops.
 
+After creating each app, check **Settings → Build → Branch control**: the production branch must be `main`. Every push to `main` builds and deploys both apps. If the dashboard’s custom domain doesn’t appear under **Settings → Domains & Routes** after the first deploy, add it there (`maggieshomecooking.com` for the website, `admin.maggieshomecooking.com` for the dashboard).
+
 The database (`maggies`) and the picture bucket (`maggies-media`) are found by name. The first deploy creates them, and the other app connects to the same ones. The website’s deploy also sets up the database tables, so there is nothing to run by hand. Optional sample posts are in `packages/core/seed/seed.sql`: paste it into the database’s Console tab in the dashboard.
 
 Each app claims its own domain: maggieshomecooking.com and admin.maggieshomecooking.com. The domain’s DNS must be on Cloudflare.
