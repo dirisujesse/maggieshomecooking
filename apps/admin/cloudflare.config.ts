@@ -18,9 +18,10 @@ export default defineConfig((ctx) => {
         ADMIN_URL: bindings.text(dev ? "http://localhost:5174" : "https://admin.maggieshomecooking.com"),
         // The address emails come from. Its domain must be set up for Cloudflare Email sending.
         EMAIL_FROM: bindings.text("Maggie’s Home Cooking <hello@maggieshomecooking.com>"),
-        // Cloudflare Access protects the dashboard. Fill these in from the Access application.
-        CF_ACCESS_TEAM_DOMAIN: bindings.text(""),
-        CF_ACCESS_AUD: bindings.text(""),
+        // Sign-in: anyone with an email on this domain gets a code by email.
+        ALLOWED_EMAIL_DOMAIN: bindings.text("maggieshomecooking.com"),
+        // Studio admins, who can block people and reset their authenticator app. Comma-separated.
+        SUPER_USERS: bindings.text("magdalene@maggieshomecooking.com,jesse@maggieshomecooking.com"),
         // YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are optional secrets, added in the Worker's
         // settings. They are not declared here because a declared secret must exist before
         // the Worker's first deploy; without them the dashboard says YouTube isn't connected.

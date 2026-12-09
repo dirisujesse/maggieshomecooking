@@ -211,3 +211,16 @@ export function newUploadsAlert(result: { newVideos: number; newShorts: number; 
     html: layout(paragraphs(text) + button(`${adminUrl}/youtube`, "Turn them into posts")),
   };
 }
+
+/** The sign-in code for the studio dashboard. */
+export function signInCode(code: string, minutes: number): Omit<Mail, "to"> {
+  const text = `Your sign-in code for the Maggie’s Home Cooking studio is:
+
+${code}
+
+It works once, for the next ${minutes} minutes. If you didn’t try to sign in, you can ignore this email: nobody can get in without the code.`;
+  const html = layout(`<p style="margin:0 0 14px">Your sign-in code for the Maggie’s Home Cooking studio is:</p>
+<p style="margin:0 0 18px;font-size:32px;font-weight:700;letter-spacing:6px;font-family:'DM Mono',Menlo,Consolas,monospace">${escapeHtml(code)}</p>
+<p style="margin:0;color:#6e5a4e">It works once, for the next ${minutes} minutes. If you didn’t try to sign in, you can ignore this email: nobody can get in without the code.</p>`);
+  return { subject: `${code} is your studio sign-in code`, text, html };
+}

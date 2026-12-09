@@ -35,7 +35,7 @@ The website runs at http://localhost:4321.
 pnpm dev:admin
 ```
 
-The dashboard runs at http://localhost:5174. Under `vite dev` the Cloudflare Access check is skipped and you are signed in as `dev@localhost`; a production build always checks. Both apps use the same local database and bucket, so a picture uploaded in the dashboard shows on the local website.
+The dashboard runs at http://localhost:5174. Sign in with any `@maggieshomecooking.com` address: the code is printed in the dev server’s log. Both apps use the same local database and bucket, so a picture uploaded in the dashboard shows on the local website.
 
 To try YouTube sync, copy `apps/admin/.dev.vars.example` to `apps/admin/.dev.vars` (and `apps/web/.dev.vars.example` to `apps/web/.dev.vars`) and fill them in. Emails are not delivered locally: they are written to files, and the dev server’s log says where.
 
@@ -59,7 +59,7 @@ Both apps deploy from this repository with Workers Builds (Workers & Pages → C
 | Build command | `pnpm run build` | `pnpm run build` |
 | Deploy command | `pnpm run release` | `pnpm run release` |
 | Preview command | `npx wrangler versions upload` | leave as is; turn preview builds off |
-| Protect with Cloudflare Access | off | off (see below) |
+| Protect with Cloudflare Access | off | off (the dashboard has its own sign-in) |
 | Advanced settings → Path (root directory) | `apps/web` | `apps/admin` |
 
 The project name must match the Worker name in the app’s config, or the build stops.
@@ -82,15 +82,20 @@ Who receives what is set in the dashboard under **Settings**:
 
 Every three hours the website checks YouTube for new uploads. New long videos become draft posts, and the contact email gets a list of them.
 
-### Lock the dashboard with Cloudflare Access
+### Signing in to the dashboard
 
-The dashboard has no login of its own. It relies on Cloudflare Access (Zero Trust):
+The dashboard has its own sign-in. There are no passwords:
 
-1. In Zero Trust → Access → Applications, add a **self-hosted** application for `admin.maggieshomecooking.com`.
-2. Add a policy that allows only Maggie’s (and any helper’s) email addresses.
-3. Copy the application’s **Audience (AUD) tag** and your team domain (for example `maggies.cloudflareaccess.com`) into `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN` in `apps/admin/cloudflare.config.ts` and push to `main`; Workers Builds deploys it.
+1. Enter an `@maggieshomecooking.com` email address. The dashboard emails a six-digit code, which works once, for ten minutes.
+2. People who have turned on an **authenticator app** (Sign-in & security page) also enter the code from the app. It’s optional, and recommended.
 
-Every request checks the Access token’s signature, issuer and audience. If either value is missing, the dashboard answers 503 rather than running unprotected.
+You stay signed in for 30 days after your last visit. Codes, sessions and authenticator settings are kept in the database (migration `0003_auth.sql`); only hashes of codes and session tokens are stored.
+
+**Studio admins** are `magdalene@maggieshomecooking.com` and `jesse@maggieshomecooking.com`. They see a **Team** page where they can block someone, sign them out everywhere, or reset their authenticator app when they lose their phone. Admins can’t be blocked from there. To change the domain or the admins, edit `ALLOWED_EMAIL_DOMAIN` and `SUPER_USERS` in `apps/admin/cloudflare.config.ts` and push.
+
+Sign-in codes are sent with Cloudflare Email (see Email above), so it must be set up before anyone can sign in, and the addresses must receive mail (a mailbox, or Cloudflare Email Routing forwarding them somewhere).
+
+Locally, the code is also printed in the dev server’s log, so you don’t need to open the email.
 
 ### Connect YouTube
 

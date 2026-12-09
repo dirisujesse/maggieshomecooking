@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { countSubscribers, createIssue, getIssue, isEmail, issueRecipients, listIssues, recordIssueBatch } from "@maggies/core/db";
 import { newsletterIssue } from "@maggies/core/email";
 import { send, siteUrl } from "#lib/server/mail.ts";
+import { currentUser } from "#lib/server/user.ts";
 import { nullableStr, payload, str, type Json } from "#lib/server/parse.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -18,7 +19,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.all<{ email: string; source: string; created_at: string; unsubscribed_at: string | null }>(),
 		listIssues(db, 10),
 	]);
-	return { total, recent: recent.results, issues, testAddress: isEmail(locals.user.email) ? locals.user.email : null };
+	return { total, recent: recent.results, issues, testAddress: isEmail(currentUser(locals).email) ? currentUser(locals).email : null };
 };
 
 function parseIssue(body: Json) {
@@ -35,7 +36,7 @@ export const actions: Actions = {
 	test: async ({ request, locals }) => {
 		const issue = parseIssue(await payload(request));
 		if ("error" in issue) return fail(400, { error: issue.error });
-		const to = locals.user.email;
+		const to = currentUser(locals).email;
 		if (!isEmail(to)) return fail(400, { error: "There’s no email address for your sign-in to send a test to." });
 		const result = await send({ to, ...newsletterIssue(issue, siteUrl("/newsletter/unsubscribe?token=test")) });
 		return result.sent ? { message: `Test sent to ${to}.` } : fail(502, { error: `The test wasn’t sent: ${result.reason}` });
