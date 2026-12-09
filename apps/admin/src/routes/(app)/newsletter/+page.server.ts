@@ -1,6 +1,6 @@
 import { fail } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
-import { countSubscribers, createIssue, getIssue, isEmail, issueRecipients, listIssues, recordIssueBatch } from "@maggies/core/db";
+import { countSubscribers, createIssue, getIssue, isEmail, issueRecipients, listIssues, listSubscribers, recordIssueBatch } from "@maggies/core/db";
 import { newsletterIssue } from "@maggies/core/email";
 import { send, siteUrl } from "#lib/server/mail.ts";
 import { currentUser } from "#lib/server/user.ts";
@@ -10,16 +10,29 @@ import type { Actions, PageServerLoad } from "./$types";
 /** Emails per action call. The page keeps calling until everyone has it, so no request runs long. */
 const BATCH = 25;
 
-export const load: PageServerLoad = async ({ locals }) => {
+const PER_PAGE = 25;
+const SORTS = ["email", "source", "date"];
+
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const db = env.DB;
-	const [total, recent, issues] = await Promise.all([
+	const q = url.searchParams.get("q")?.slice(0, 80) ?? "";
+	const requestedStatus = url.searchParams.get("status");
+	const status = requestedStatus === "active" || requestedStatus === "unsubscribed" ? requestedStatus : "";
+	const requestedSort = url.searchParams.get("sort") ?? "";
+	const sort = SORTS.includes(requestedSort.replace(/^-/, "")) ? requestedSort : "-date";
+	const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+	const [total, list, issues] = await Promise.all([
 		countSubscribers(db),
-		db
-			.prepare("SELECT email, source, created_at, unsubscribed_at FROM newsletter_subscribers ORDER BY created_at DESC LIMIT 20")
-			.all<{ email: string; source: string; created_at: string; unsubscribed_at: string | null }>(),
+		listSubscribers(db, { q: q || null, status: status || null, sort, limit: PER_PAGE, offset: (page - 1) * PER_PAGE }),
 		listIssues(db, 10),
 	]);
-	return { total, recent: recent.results, issues, testAddress: isEmail(currentUser(locals).email) ? currentUser(locals).email : null };
+	return {
+		total,
+		subscribers: list.subscribers,
+		listTotal: list.total,
+		filters: { q, status, sort, page, perPage: PER_PAGE },
+		issues,
+		testAddress: isEmail(currentUser(locals).email) ? currentUser(locals).email : null };
 };
 
 function parseIssue(body: Json) {

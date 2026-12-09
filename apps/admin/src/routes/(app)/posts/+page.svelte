@@ -5,6 +5,7 @@
 	import Chip from "#lib/components/Chip.svelte";
 	import Icon from "#lib/components/Icon.svelte";
 	import PostThumb from "#lib/components/PostThumb.svelte";
+	import SortTh from "#lib/components/SortTh.svelte";
 	import SourceIcon from "#lib/components/SourceIcon.svelte";
 	import { act } from "#lib/act.ts";
 	import { postStatus } from "#lib/status.ts";
@@ -26,12 +27,15 @@
 	function href(changes: Record<string, string>) {
 		const next = new URLSearchParams(page.url.search);
 		for (const [key, value] of Object.entries(changes)) {
-			if (value && !(key === "view" && value === "all")) next.set(key, value);
+			if (value && !(key === "view" && value === "all") && !(key === "sort" && value === "-date")) next.set(key, value);
 			else next.delete(key);
 		}
 		const s = next.toString();
 		return s ? `/posts?${s}` : "/posts";
 	}
+
+	const sortHref = (sort: string) => href({ sort, page: "" });
+	const filtered = $derived(Boolean(data.q || data.collection || data.status));
 
 	const update = (changes: Record<string, string>, replace = false) =>
 		goto(href(changes), { replace, reset: false });
@@ -96,14 +100,26 @@
 				{/each}
 			</select>
 		</label>
+		<label>
+			<span class="visually-hidden">Status</span>
+			<select class="select select--sm" value={data.status} onchange={(e) => update({ status: e.currentTarget.value, page: "" })}>
+				<option value="">All statuses</option>
+				<option value="published">Published</option>
+				<option value="scheduled">Scheduled</option>
+				<option value="draft">Drafts</option>
+			</select>
+		</label>
+		{#if filtered}
+			<a class="btn btn--sm" href={href({ q: "", collection: "", status: "", page: "" })} onclick={() => (search = "")}>Clear filters</a>
+		{/if}
 	</div>
 </div>
 
 <section class="panel" style="overflow: hidden">
 	{#if data.posts.length === 0}
 		<p class="empty">
-			{data.q || data.collection
-				? "No posts match that search."
+			{filtered
+				? "No posts match those filters."
 				: data.view === "needs_recipe"
 					? "Every video post has its recipe. Lovely."
 					: "No posts here yet."}
@@ -113,12 +129,12 @@
 			<table class="ad-t" style="min-width: 820px">
 				<thead>
 					<tr>
-						<th scope="col" style="width: 40%">Post</th>
+						<SortTh key="title" sort={data.sort} href={sortHref} style="width: 40%">Post</SortTh>
 						<th scope="col">Source</th>
-						<th scope="col">Collection</th>
-						<th scope="col">Status</th>
-						<th scope="col">Date</th>
-						<th scope="col" class="right">Views</th>
+						<SortTh key="collection" sort={data.sort} href={sortHref}>Collection</SortTh>
+						<SortTh key="status" sort={data.sort} href={sortHref}>Status</SortTh>
+						<SortTh key="date" sort={data.sort} href={sortHref} descFirst>Date</SortTh>
+						<SortTh key="views" sort={data.sort} href={sortHref} descFirst class="right">Views</SortTh>
 					</tr>
 				</thead>
 				<tbody>

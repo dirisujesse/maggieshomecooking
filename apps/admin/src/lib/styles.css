@@ -469,6 +469,44 @@ button:disabled {
   color: var(--mh-text-muted);
   background: var(--mh-admin-header);
 }
+.sort-th__btn {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+.sort-th__btn:hover,
+.sort-th__btn.is-active {
+  color: var(--mh-text);
+}
+.sort-th__btn:focus-visible {
+  outline: 2px solid var(--mh-tomato);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.sort-th__arrow {
+  opacity: 0.45;
+  flex: none;
+}
+.sort-th__btn.is-active .sort-th__arrow {
+  opacity: 1;
+  color: var(--mh-tomato);
+}
+.ad-t th.right .sort-th__btn {
+  flex-direction: row-reverse;
+}
+.panel__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 20px 14px;
+}
 .ad-t tbody tr:last-child td,
 .ad-t tbody tr:last-child th {
   border-bottom: 0;

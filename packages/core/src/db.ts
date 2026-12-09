@@ -321,9 +321,35 @@ export type AdminPostView = "all" | "youtube" | "custom" | "needs_recipe" | "sch
 const HAS_VIDEO_SQL = "EXISTS (SELECT 1 FROM videos v WHERE v.post_id = p.id)";
 const NEEDS_RECIPE_SQL = `(${HAS_VIDEO_SQL} AND (p.recipe IS NULL OR p.recipe = ''))`;
 
+/** A column the admin post list sorts by; a leading "-" sorts it in descending order. */
+export type AdminPostSort = `${"" | "-"}${"date" | "title" | "collection" | "status" | "views"}`;
+
+const ADMIN_POST_ORDER: Record<string, string> = {
+  date: "COALESCE(p.publish_at, p.created_at)",
+  title: "p.title COLLATE NOCASE",
+  collection: "(SELECT c.name FROM collections c WHERE c.slug = p.collection_slug) COLLATE NOCASE",
+  status: "CASE p.status WHEN 'published' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END",
+  views: "(SELECT COALESCE(SUM(v.view_count), 0) FROM videos v WHERE v.post_id = p.id)",
+};
+
+/** Turns a sort like "-views" into a safe ORDER BY clause, falling back to newest first. */
+function orderBy(sort: string | null | undefined, columns: Record<string, string>, fallback: string): string {
+  const desc = Boolean(sort?.startsWith("-"));
+  const column = sort ? columns[sort.replace(/^-/, "")] : undefined;
+  return column ? `${column} ${desc ? "DESC" : "ASC"}, ${fallback}` : fallback;
+}
+
 export async function listAdminPosts(
   db: D1Database,
-  query: { view?: AdminPostView; q?: string | null; collection?: string | null; limit?: number; offset?: number } = {},
+  query: {
+    view?: AdminPostView;
+    q?: string | null;
+    collection?: string | null;
+    status?: PostStatus | null;
+    sort?: AdminPostSort | string | null;
+    limit?: number;
+    offset?: number;
+  } = {},
 ): Promise<{ posts: PostWithMedia[]; total: number }> {
   const where: string[] = ["1 = 1"];
   const params: unknown[] = [];
@@ -349,11 +375,16 @@ export async function listAdminPosts(
     where.push("p.collection_slug = ?");
     params.push(query.collection);
   }
+  if (query.status) {
+    where.push("p.status = ?");
+    params.push(query.status);
+  }
   const whereSql = where.join(" AND ");
   // Drafts without a date sort with their creation date.
+  const order = orderBy(query.sort, ADMIN_POST_ORDER, "COALESCE(p.publish_at, p.created_at) DESC");
   const [{ results }, countRow] = await Promise.all([
     db
-      .prepare(`SELECT p.* FROM posts p WHERE ${whereSql} ORDER BY COALESCE(p.publish_at, p.created_at) DESC LIMIT ? OFFSET ?`)
+      .prepare(`SELECT p.* FROM posts p WHERE ${whereSql} ORDER BY ${order} LIMIT ? OFFSET ?`)
       .bind(...params, query.limit ?? 20, query.offset ?? 0)
       .all<Row>(),
     db.prepare(`SELECT COUNT(*) AS n FROM posts p WHERE ${whereSql}`).bind(...params).first<{ n: number }>(),
@@ -993,6 +1024,52 @@ export async function countSubscribers(db: D1Database): Promise<number> {
     .prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers WHERE unsubscribed_at IS NULL")
     .first<{ n: number }>();
   return row?.n ?? 0;
+}
+
+export interface Subscriber {
+  email: string;
+  source: string;
+  createdAt: string;
+  unsubscribedAt: string | null;
+}
+
+const SUBSCRIBER_ORDER: Record<string, string> = {
+  email: "email COLLATE NOCASE",
+  source: "source COLLATE NOCASE",
+  date: "created_at",
+};
+
+/** Newsletter sign-ups for the admin, searchable and sortable. */
+export async function listSubscribers(
+  db: D1Database,
+  query: { q?: string | null; status?: "active" | "unsubscribed" | null; sort?: string | null; limit?: number; offset?: number } = {},
+): Promise<{ subscribers: Subscriber[]; total: number }> {
+  const where = ["1 = 1"];
+  const params: unknown[] = [];
+  if (query.q) {
+    where.push("(email LIKE ? OR source LIKE ?)");
+    params.push(`%${query.q}%`, `%${query.q}%`);
+  }
+  if (query.status === "active") where.push("unsubscribed_at IS NULL");
+  if (query.status === "unsubscribed") where.push("unsubscribed_at IS NOT NULL");
+  const whereSql = where.join(" AND ");
+  const order = orderBy(query.sort, SUBSCRIBER_ORDER, "created_at DESC");
+  const [{ results }, countRow] = await Promise.all([
+    db
+      .prepare(`SELECT email, source, created_at, unsubscribed_at FROM newsletter_subscribers WHERE ${whereSql} ORDER BY ${order} LIMIT ? OFFSET ?`)
+      .bind(...params, query.limit ?? 25, query.offset ?? 0)
+      .all<Row>(),
+    db.prepare(`SELECT COUNT(*) AS n FROM newsletter_subscribers WHERE ${whereSql}`).bind(...params).first<{ n: number }>(),
+  ]);
+  return {
+    subscribers: results.map((r) => ({
+      email: String(r.email),
+      source: String(r.source ?? ""),
+      createdAt: String(r.created_at),
+      unsubscribedAt: str(r.unsubscribed_at),
+    })),
+    total: countRow?.n ?? 0,
+  };
 }
 
 /* ------------------------------------------------------------------ helpers */

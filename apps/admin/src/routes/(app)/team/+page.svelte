@@ -1,8 +1,21 @@
 <script lang="ts">
 	import PageHead from "#lib/components/PageHead.svelte";
+	import SortTh from "#lib/components/SortTh.svelte";
+	import { sortRows } from "#lib/sort.ts";
 	import { longDay } from "#lib/dates.ts";
 
 	let { data, form } = $props();
+
+	let sort = $state("");
+	const role = (u: (typeof data.users)[number]) => (u.blocked ? "Blocked" : u.isSuper ? "Studio admin" : "Team");
+	const shown = $derived(
+		sortRows(data.users, sort, {
+			person: (u) => u.email,
+			role,
+			totp: (u) => (u.totpEnabled ? 0 : 1),
+			signin: (u) => u.lastSignInAt,
+		}),
+	);
 </script>
 
 <PageHead
@@ -18,15 +31,15 @@
 		<table class="ad-t">
 			<thead>
 				<tr>
-					<th>Person</th>
-					<th>Role</th>
-					<th>Authenticator app</th>
-					<th>Last signed in</th>
+					<SortTh key="person" {sort} onsort={(s) => (sort = s)}>Person</SortTh>
+					<SortTh key="role" {sort} onsort={(s) => (sort = s)}>Role</SortTh>
+					<SortTh key="totp" {sort} onsort={(s) => (sort = s)}>Authenticator app</SortTh>
+					<SortTh key="signin" {sort} onsort={(s) => (sort = s)} descFirst>Last signed in</SortTh>
 					<th><span class="visually-hidden">Actions</span></th>
 				</tr>
 			</thead>
 			<tbody>
-				{#each data.users as user (user.email)}
+				{#each shown as user (user.email)}
 					<tr>
 						<td>
 							{user.email}

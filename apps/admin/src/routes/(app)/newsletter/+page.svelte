@@ -1,13 +1,40 @@
 <script lang="ts">
 	import { formatDate, relativeTime } from "@maggies/core";
 	import type { NewsletterIssue } from "@maggies/core/db";
-	import { refreshAll } from "$app/navigation";
+	import { goto, refreshAll } from "$app/navigation";
+	import { page } from "$app/state";
 	import Icon from "#lib/components/Icon.svelte";
 	import PageHead from "#lib/components/PageHead.svelte";
+	import SortTh from "#lib/components/SortTh.svelte";
 	import { act } from "#lib/act.ts";
 	import { notify } from "#lib/toast.svelte.ts";
 
 	let { data } = $props();
+
+	// Sign-ups list: search, filter, sort and pages live in the address, so the list survives a reload.
+	let search = $state(page.url.searchParams.get("q") ?? "");
+	const lastPage = $derived(Math.max(1, Math.ceil(data.listTotal / data.filters.perPage)));
+	const filtered = $derived(Boolean(data.filters.q || data.filters.status));
+
+	function listHref(changes: Record<string, string>) {
+		const next = new URLSearchParams(page.url.search);
+		for (const [key, value] of Object.entries(changes)) {
+			if (value && !(key === "sort" && value === "-date")) next.set(key, value);
+			else next.delete(key);
+		}
+		const s = next.toString();
+		return s ? `/newsletter?${s}` : "/newsletter";
+	}
+	const sortHref = (sort: string) => listHref({ sort, page: "" });
+	const updateList = (changes: Record<string, string>) =>
+		goto(listHref(changes), { replace: true, reset: false });
+
+	$effect(() => {
+		const value = search;
+		if (value === data.filters.q) return;
+		const t = setTimeout(() => updateList({ q: value, page: "" }), 300);
+		return () => clearTimeout(t);
+	});
 
 	let draft = $state({ subject: "", body: "", linkUrl: "", linkLabel: "" });
 	let busy = $state(false);
@@ -145,33 +172,58 @@
 
 <section class="panel" style="overflow: hidden">
 	<div class="panel__head">
-		<h2 class="panel-title">Latest sign-ups</h2>
+		<h2 class="panel-title">Sign-ups</h2>
 	</div>
-	{#if data.recent.length}
+	<div class="panel__filters">
+		<label class="search">
+			<Icon name="search" size={16} />
+			<span class="visually-hidden">Search sign-ups</span>
+			<input class="input input--sm" type="search" placeholder="Search email or source" bind:value={search} />
+		</label>
+		<label>
+			<span class="visually-hidden">Status</span>
+			<select class="select select--sm" value={data.filters.status} onchange={(e) => updateList({ status: e.currentTarget.value, page: "" })}>
+				<option value="">Everyone</option>
+				<option value="active">Subscribed</option>
+				<option value="unsubscribed">Unsubscribed</option>
+			</select>
+		</label>
+		{#if filtered}
+			<a class="btn btn--sm" href={listHref({ q: "", status: "", page: "" })} onclick={() => (search = "")} data-sveltekit-noscroll>Clear filters</a>
+		{/if}
+	</div>
+	{#if data.subscribers.length}
 		<div class="table-wrap">
 			<table class="ad-t" style="min-width: 520px">
 				<thead>
 					<tr>
-						<th scope="col">Email</th>
-						<th scope="col">Signed up from</th>
-						<th scope="col">Date</th>
+						<SortTh key="email" sort={data.filters.sort} href={sortHref}>Email</SortTh>
+						<SortTh key="source" sort={data.filters.sort} href={sortHref}>Signed up from</SortTh>
+						<SortTh key="date" sort={data.filters.sort} href={sortHref} descFirst>Date</SortTh>
 					</tr>
 				</thead>
 				<tbody>
-					{#each data.recent as s (s.email)}
+					{#each data.subscribers as s (s.email)}
 						<tr>
 							<td>
 								{s.email}
-								{#if s.unsubscribed_at}<span class="chip" style="margin-left: 8px">Unsubscribed</span>{/if}
+								{#if s.unsubscribedAt}<span class="chip" style="margin-left: 8px">Unsubscribed</span>{/if}
 							</td>
 							<td class="muted">{s.source}</td>
-							<td class="num">{formatDate(s.created_at)}</td>
+							<td class="num">{formatDate(s.createdAt)}</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		</div>
+		<div class="table-foot">
+			<span class="muted">Showing {data.subscribers.length} of {data.listTotal} sign-up{data.listTotal === 1 ? "" : "s"}</span>
+			<span class="actions">
+				<button type="button" class="btn btn--sm" disabled={data.filters.page <= 1} onclick={() => updateList({ page: String(data.filters.page - 1) })}>Previous</button>
+				<button type="button" class="btn btn--sm" disabled={data.filters.page >= lastPage} onclick={() => updateList({ page: String(data.filters.page + 1) })}>Next</button>
+			</span>
+		</div>
 	{:else}
-		<p class="empty">No sign-ups yet.</p>
+		<p class="empty">{filtered ? "No sign-ups match those filters." : "No sign-ups yet."}</p>
 	{/if}
 </section>

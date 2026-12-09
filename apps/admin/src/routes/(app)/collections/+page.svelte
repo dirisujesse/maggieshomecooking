@@ -1,9 +1,20 @@
 <script lang="ts">
 	import { formatDate, type Collection } from "@maggies/core";
 	import PageHead from "#lib/components/PageHead.svelte";
+	import SortTh from "#lib/components/SortTh.svelte";
+	import { sortRows } from "#lib/sort.ts";
 	import { siteUrl } from "#lib/site.ts";
 
 	let { data } = $props();
+
+	// Unsorted, collections keep the order they have on the site.
+	let sort = $state("");
+	const shown = $derived(
+		sortRows(data.collections, sort, {
+			name: (c) => c.name,
+			runs: (c) => c.startsOn ?? "",
+		}),
+	);
 
 	const runs = (c: Collection) =>
 		c.startsOn ? `${formatDate(`${c.startsOn}T12:00:00Z`)}${c.endsOn ? ` – ${formatDate(`${c.endsOn}T12:00:00Z`)}` : " onwards"}` : "Always on";
@@ -15,14 +26,14 @@
 		<table class="ad-t" style="min-width: 720px">
 			<thead>
 				<tr>
-					<th scope="col" style="width: 30%">Collection</th>
+					<SortTh key="name" {sort} onsort={(s) => (sort = s)} style="width: 30%">Collection</SortTh>
 					<th scope="col">About</th>
-					<th scope="col">Runs</th>
+					<SortTh key="runs" {sort} onsort={(s) => (sort = s)}>Runs</SortTh>
 					<th scope="col" class="right">Posts</th>
 				</tr>
 			</thead>
 			<tbody>
-				{#each data.collections as c (c.slug)}
+				{#each shown as c (c.slug)}
 					<tr>
 						<th scope="row">
 							<a class="row-link" href={siteUrl(`/recipes?collection=${c.slug}`)} target="_blank" rel="noreferrer">{c.name}</a>
