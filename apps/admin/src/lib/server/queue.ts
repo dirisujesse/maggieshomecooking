@@ -60,7 +60,7 @@ export const queueActions = {
 			});
 		}
 		try {
-			const r = await syncYouTube(env.DB, { apiKey, channelId, maxVideos: 50 });
+			const r = await syncYouTube(env.DB, { apiKey, channelId });
 			const found = r.newVideos + r.newShorts;
 			const plural = (n: number, word: string) => `${n} new ${word}${n === 1 ? "" : "s"}`;
 			return {

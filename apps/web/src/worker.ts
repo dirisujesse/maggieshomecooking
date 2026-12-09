@@ -15,7 +15,6 @@ async function scheduledSync(env: Cloudflare.Env): Promise<void> {
   const result = await syncYouTube(env.DB, {
     apiKey: env.YOUTUBE_API_KEY,
     channelId: env.YOUTUBE_CHANNEL_ID,
-    maxVideos: 50,
   });
   console.log(`YouTube sync: ${result.newVideos} new videos, ${result.newShorts} new Shorts, ${result.draftsCreated} drafts.`);
   if (!result.newVideos && !result.newShorts) return;

@@ -458,6 +458,44 @@ export async function updatePost(db: D1Database, id: string, input: PostInput): 
   return getPostById(db, id);
 }
 
+/** Which of these uploads are stored as long videos now. */
+export async function storedLongVideoIds(db: D1Database, ids: string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (let i = 0; i < ids.length; i += 90) {
+    const chunk = ids.slice(i, i + 90);
+    const { results } = await db
+      .prepare(`SELECT youtube_id FROM videos WHERE kind = 'video' AND youtube_id IN (${chunk.map(() => "?").join(",")})`)
+      .bind(...chunk)
+      .all<{ youtube_id: string }>();
+    results.forEach((r) => found.add(r.youtube_id));
+  }
+  return found;
+}
+
+/**
+ * For uploads an earlier sync took for long videos that are really Shorts: removes the draft
+ * the sync started for each, if nobody has edited it since (updated_at still equals created_at)
+ * and it has no long video of its own. The Short stays, ready to attach to a post.
+ */
+export async function removeMistakenDrafts(db: D1Database, shortIds: string[]): Promise<number> {
+  let removed = 0;
+  for (const youtubeId of shortIds) {
+    const row = await db
+      .prepare(
+        `SELECT p.id FROM posts p JOIN videos v ON v.post_id = p.id
+         WHERE v.youtube_id = ? AND p.status = 'draft' AND p.updated_at = p.created_at
+           AND NOT EXISTS (SELECT 1 FROM videos lv WHERE lv.post_id = p.id AND lv.kind = 'video')`,
+      )
+      .bind(youtubeId)
+      .first<{ id: string }>();
+    if (row) {
+      await deletePost(db, row.id);
+      removed++;
+    }
+  }
+  return removed;
+}
+
 export async function deletePost(db: D1Database, id: string): Promise<void> {
   await db.batch([
     db.prepare("UPDATE videos SET post_id = NULL WHERE post_id = ?").bind(id),

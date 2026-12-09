@@ -4,7 +4,7 @@
  *
  * Needs an API key (YOUTUBE_API_KEY) and the channel id (YOUTUBE_CHANNEL_ID, starts with "UC").
  */
-import { createPostFromVideo, setSettings, upsertVideos } from "./db";
+import { createPostFromVideo, removeMistakenDrafts, setSettings, storedLongVideoIds, upsertVideos } from "./db";
 import { parseChapters } from "./format";
 import type { Video } from "./types";
 
@@ -13,7 +13,7 @@ const API = "https://www.googleapis.com/youtube/v3";
 export interface YouTubeSyncOptions {
   apiKey: string;
   channelId: string;
-  /** How many of the newest uploads to look at. The channel's whole history on the first run. */
+  /** How many of the newest uploads to look at. By default, the whole channel while uploads are missing, else the newest 50. */
   maxVideos?: number;
   fetch?: typeof fetch;
 }
@@ -48,17 +48,30 @@ export function parseDuration(iso: string): number {
 }
 
 /**
- * The Data API does not say whether an upload is a Short. Shorts are at most three minutes long,
- * and youtube.com/shorts/<id> only answers 200 for real Shorts (other videos redirect).
+ * The Data API has no "is this a Short" field, but every channel has a playlist of its Shorts:
+ * the channel id with "UC" swapped for "UUSH". Returns null when that list can't be read, and
+ * the caller falls back to length (Shorts are at most three minutes; most are under one).
  */
-async function isShort(f: typeof fetch, id: string, seconds: number): Promise<boolean> {
-  if (seconds > 180) return false;
+async function shortIds(f: typeof fetch, apiKey: string, channelId: string, max: number): Promise<Set<string> | null> {
+  if (!channelId.startsWith("UC")) return null;
+  const ids = new Set<string>();
+  let pageToken: string | undefined;
   try {
-    const res = await f(`https://www.youtube.com/shorts/${id}`, { method: "HEAD", redirect: "manual" });
-    return res.status === 200;
+    do {
+      const page = await api<PlaylistItem>(f, "playlistItems", {
+        part: "contentDetails",
+        playlistId: `UUSH${channelId.slice(2)}`,
+        maxResults: "50",
+        key: apiKey,
+        ...(pageToken ? { pageToken } : {}),
+      });
+      for (const item of page.items ?? []) ids.add(item.contentDetails.videoId);
+      pageToken = page.nextPageToken;
+    } while (pageToken && ids.size < max);
   } catch {
-    return seconds <= 60;
+    return null;
   }
+  return ids;
 }
 
 interface ChannelItem {
@@ -82,7 +95,6 @@ interface VideoItem {
 
 export async function syncYouTube(db: D1Database, opts: YouTubeSyncOptions): Promise<YouTubeSyncResult> {
   const f = opts.fetch ?? fetch;
-  const maxVideos = opts.maxVideos ?? 100;
 
   const channel = await api<ChannelItem>(f, "channels", {
     part: "contentDetails,statistics",
@@ -91,6 +103,11 @@ export async function syncYouTube(db: D1Database, opts: YouTubeSyncOptions): Pro
   });
   const ch = channel.items?.[0];
   if (!ch) throw new Error(`YouTube channel ${opts.channelId} was not found`);
+
+  // While some uploads are missing here (the first sync, or after a change), read the whole
+  // channel; after that, the newest 50 are enough.
+  const stored = await db.prepare("SELECT COUNT(*) AS n FROM videos").first<{ n: number }>();
+  const maxVideos = opts.maxVideos ?? ((stored?.n ?? 0) < Number(ch.statistics.videoCount) ? 1000 : 50);
 
   // Newest uploads first.
   const ids: string[] = [];
@@ -107,6 +124,9 @@ export async function syncYouTube(db: D1Database, opts: YouTubeSyncOptions): Pro
     pageToken = page.nextPageToken;
   } while (pageToken && ids.length < maxVideos);
 
+  // Shorts are often older than the newest long videos, so look further back for them.
+  const shorts = await shortIds(f, opts.apiKey, opts.channelId, maxVideos * 4);
+
   const syncedAt = new Date().toISOString();
   const videos: Omit<Video, "postId">[] = [];
   for (let i = 0; i < Math.min(ids.length, maxVideos); i += 50) {
@@ -121,7 +141,7 @@ export async function syncYouTube(db: D1Database, opts: YouTubeSyncOptions): Pro
       const thumb = thumbs.maxres ?? thumbs.standard ?? thumbs.high ?? thumbs.medium ?? thumbs.default;
       videos.push({
         youtubeId: item.id,
-        kind: (await isShort(f, item.id, seconds)) ? "short" : "video",
+        kind: (shorts ? shorts.has(item.id) : seconds <= 60) ? "short" : "video",
         title: item.snippet.title,
         description: item.snippet.description,
         publishedAt: new Date(item.snippet.publishedAt).toISOString(),
@@ -134,7 +154,13 @@ export async function syncYouTube(db: D1Database, opts: YouTubeSyncOptions): Pro
     }
   }
 
+  const wasLong = await storedLongVideoIds(db, videos.map((v) => v.youtubeId));
   const { inserted } = await upsertVideos(db, videos);
+  // An earlier sync may have taken a Short for a long video and started a draft for it.
+  await removeMistakenDrafts(
+    db,
+    videos.filter((v) => v.kind === "short" && wasLong.has(v.youtubeId)).map((v) => v.youtubeId),
+  );
   const insertedSet = new Set(inserted);
   const fresh = videos.filter((v) => insertedSet.has(v.youtubeId));
 
