@@ -1,0 +1,67 @@
+---
+import type { PostWithMedia } from "@maggies/core";
+import { formatDate } from "@maggies/core";
+import { chipClass, hasRecipe, postImage, postUrl, tagLabel } from "../lib/posts";
+
+interface Props {
+  post: PostWithMedia;
+  /** `chips` is the home page card; `meta` shows "Collection · date" under the title. */
+  variant?: "chips" | "meta" | "plain";
+}
+
+const { post, variant = "chips" } = Astro.props;
+const image = postImage(post);
+const tag = post.tags[0];
+---
+
+<a class="card recipe-card" href={postUrl(post)}>
+  {
+    image ? (
+      <img class="media" src={image} alt="" loading="lazy" decoding="async" />
+    ) : (
+      <span class="media recipe-card__blank" aria-hidden="true" />
+    )
+  }
+  {
+    variant === "chips" && (post.collection || tag) && (
+      <span class="chips">
+        {post.collection && <span class={chipClass(post.collection)}>{post.collection.shortName}</span>}
+        {tag && <span class="chip">{tagLabel(tag)}</span>}
+      </span>
+    )
+  }
+  <span class="card-title">{post.title}</span>
+  {
+    variant === "chips" && (
+      <span class="recipe-card__meta">
+        {formatDate(post.publishAt)}
+        {hasRecipe(post) && " · Recipe on the blog"}
+      </span>
+    )
+  }
+  {
+    variant === "meta" && (
+      <span class="recipe-card__meta">
+        {[post.collection?.name, formatDate(post.publishAt)].filter(Boolean).join(" · ")}
+      </span>
+    )
+  }
+</a>
+
+<style>
+  .recipe-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .recipe-card .media {
+    aspect-ratio: 16 / 9;
+  }
+  .recipe-card__blank {
+    display: block;
+  }
+  .recipe-card__meta {
+    font-size: 14px;
+    color: var(--mh-text-muted);
+  }
+</style>

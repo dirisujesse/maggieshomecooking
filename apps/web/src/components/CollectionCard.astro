@@ -1,0 +1,71 @@
+---
+import type { Collection } from "@maggies/core";
+import Icon from "./Icon.astro";
+import { collectionIcon } from "../lib/icons";
+
+interface Props {
+  collection: Collection;
+}
+
+const { collection } = Astro.props;
+const iconColor = collection.theme === "cocoa" ? "var(--mh-pepper)" : collection.theme === "plain" ? "var(--mh-tomato)" : "currentColor";
+---
+
+<a class:list={["card", "collection-card", `collection-card--${collection.theme}`]} href={`/recipes?collection=${collection.slug}`}>
+  <Icon name={collectionIcon(collection.icon)} size={44} color={iconColor} />
+  <span class="collection-card__text">
+    <span class="collection-card__name">{collection.name}</span>
+    <span class="collection-card__desc">{collection.description}</span>
+  </span>
+</a>
+
+<style>
+  .collection-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 40px;
+    min-height: 240px;
+    padding: 28px;
+    border-radius: var(--mh-radius-lg);
+  }
+  .collection-card__text {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .collection-card__name {
+    font-family: var(--mh-font-display);
+    font-size: 26px;
+    font-weight: 600;
+  }
+  .collection-card__desc {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .collection-card--tomato,
+  .collection-card--tomato:hover {
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+  }
+  .collection-card--cocoa,
+  .collection-card--cocoa:hover {
+    background: var(--mh-cocoa);
+    color: var(--mh-white);
+  }
+  .collection-card--cocoa .collection-card__desc {
+    color: var(--mh-on-dark);
+  }
+  .collection-card--pepper,
+  .collection-card--pepper:hover {
+    background: var(--mh-pepper);
+    color: var(--mh-cocoa);
+  }
+  .collection-card--plain {
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+  }
+  .collection-card--plain .collection-card__desc {
+    color: var(--mh-text-soft);
+  }
+</style>

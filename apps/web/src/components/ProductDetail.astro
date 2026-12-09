@@ -1,0 +1,223 @@
+---
+import type { Product, Settings } from "@maggies/core";
+import { formatNaira } from "@maggies/core";
+import Icon from "./Icon.astro";
+
+interface Props {
+  product: Product;
+  settings: Settings;
+  /** Heading level: h2 inside the shop page, h1 on the product's own page. */
+  level?: "h1" | "h2";
+}
+
+const { product, settings, level = "h2" } = Astro.props;
+const Heading = level;
+const onSale = product.status === "on_sale";
+const priced = product.priceKobo != null;
+const outOfStock = product.stock === 0;
+---
+
+<div class="detail" data-product={product.slug} data-name={product.name} data-price={product.priceKobo ?? undefined}>
+  <div class="picture-slot detail__image">
+    {product.imageUrl ? <img src={product.imageUrl} alt={product.name} /> : `${product.name} photo`}
+  </div>
+  <div class="detail__body">
+    {product.badge && <span class="detail__badge">{product.badge}</span>}
+    <Heading class="detail__name">{product.name}</Heading>
+    <span class="detail__price">{onSale ? formatNaira(product.priceKobo) : "Coming soon"}</span>
+    {product.description && <p class="detail__desc">{product.description}</p>}
+    {
+      onSale && product.options.length > 0 && (
+        <fieldset class="detail__options">
+          <legend>Size</legend>
+          <div>
+            {product.options.map((option, index) => (
+              <button type="button" class="option" data-option={option} aria-pressed={index === 0 ? "true" : "false"}>
+                {option}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )
+    }
+    {
+      onSale ? (
+        <div class="detail__buy">
+          <div role="group" aria-label="Quantity" class="qty">
+            <button type="button" aria-label="Decrease quantity" data-step="-1">
+              −
+            </button>
+            <span data-qty aria-live="polite">
+              1
+            </span>
+            <button type="button" aria-label="Increase quantity" data-step="1">
+              +
+            </button>
+          </div>
+          <button type="button" class="btn btn--primary detail__add" data-add disabled={!priced || outOfStock}>
+            {outOfStock ? "Sold out" : priced ? "Add to basket" : "Available soon"}
+          </button>
+        </div>
+      ) : (
+        <form class="detail__notify" method="post" action="/api/waitlist" data-api-form data-success="We’ll email you when it’s ready.">
+          <input type="hidden" name="product" value={product.slug} />
+          <label class="sr-only" for={`waitlist-${product.slug}`}>Email address</label>
+          <input id={`waitlist-${product.slug}`} class="input-pill" type="email" name="email" placeholder="you@example.com" required />
+          <button type="submit" class="btn btn--primary">Notify me</button>
+          <p class="form-status" data-form-status aria-live="polite"></p>
+        </form>
+      )
+    }
+    <div class="detail__notes" id="delivery">
+      <span>
+        <Icon name="truck" color="var(--mh-tomato)" />
+        Delivery across Nigeria{settings.delivery_note ? ` · ${settings.delivery_note}` : ""}
+      </span>
+      <span>
+        <Icon name="lock" color="var(--mh-tomato)" />
+        Secure checkout{settings.payment_provider ? ` · ${settings.payment_provider}` : ""}
+      </span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .detail {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    border-radius: var(--mh-radius-xl);
+    overflow: hidden;
+  }
+  .detail__image {
+    min-height: 520px;
+    height: 100%;
+    border-radius: 0;
+  }
+  .detail__body {
+    padding: 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  @media (max-width: 640px) {
+    .detail__image {
+      min-height: 320px;
+    }
+    .detail__body {
+      padding: 28px 24px;
+    }
+  }
+  .detail__badge {
+    align-self: flex-start;
+    padding: 6px 12px;
+    border-radius: var(--mh-radius-pill);
+    background: var(--mh-pepper);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .detail__name {
+    font-size: clamp(32px, 3.6vw, 42px);
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+  }
+  .detail__price {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--mh-tomato-deep);
+  }
+  .detail__desc {
+    font-size: 17px;
+    line-height: 1.65;
+    color: var(--mh-text-soft);
+  }
+  .detail__options {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .detail__options legend {
+    font-size: 14px;
+    font-weight: 700;
+    padding: 0;
+    margin-bottom: 10px;
+  }
+  .detail__options div {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .option {
+    min-width: 64px;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1.5px solid var(--mh-field-line);
+    background: var(--mh-white);
+    color: var(--mh-cocoa);
+    font-weight: 600;
+  }
+  .option[aria-pressed="true"] {
+    border: 2px solid var(--mh-cocoa);
+    background: var(--mh-cocoa);
+    color: var(--mh-white);
+    font-weight: 700;
+  }
+  .detail__buy {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .qty {
+    display: flex;
+    align-items: center;
+    border: 1.5px solid var(--mh-field-line);
+    border-radius: var(--mh-radius-pill);
+    background: var(--mh-white);
+  }
+  .qty button {
+    width: 48px;
+    height: 48px;
+    border: 0;
+    background: transparent;
+    font-size: 20px;
+    color: var(--mh-cocoa);
+  }
+  .qty span {
+    min-width: 28px;
+    text-align: center;
+    font-weight: 700;
+  }
+  .detail__add {
+    flex: 1 1 200px;
+    font-weight: 800;
+  }
+  .detail__notify {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .detail__notify .input-pill {
+    flex: 1 1 220px;
+  }
+  .detail__notify .form-status {
+    flex-basis: 100%;
+  }
+  .detail__notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    font-size: 14px;
+    color: var(--mh-text-soft);
+    padding-top: 4px;
+  }
+  .detail__notes span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+</style>

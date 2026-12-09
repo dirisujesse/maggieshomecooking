@@ -1,0 +1,61 @@
+---
+import type { Video } from "@maggies/core";
+import { shortUrl } from "../lib/posts";
+
+interface Props {
+  short: Video & { postSlug?: string | null };
+  size?: "lg" | "sm";
+}
+
+const { short, size = "lg" } = Astro.props;
+const href = shortUrl(short);
+const external = href.startsWith("http");
+---
+
+<a class:list={["card", "short-card", `short-card--${size}`]} href={href} rel={external ? "noopener" : undefined}>
+  {short.thumbnailUrl && <img src={short.thumbnailUrl} alt="" loading="lazy" decoding="async" />}
+  <span class="short-card__title">{short.title}</span>
+</a>
+
+<style>
+  .short-card {
+    position: relative;
+    display: block;
+    aspect-ratio: 9 / 16;
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--mh-cocoa);
+    color: var(--mh-white);
+  }
+  .short-card:hover {
+    color: var(--mh-white);
+  }
+  .short-card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .short-card__title {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 48px 14px 14px;
+    background: linear-gradient(transparent, rgba(20, 8, 4, 0.85));
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .short-card--sm {
+    border-radius: 16px;
+  }
+  .short-card--sm .short-card__title {
+    padding: 40px 12px 12px;
+    font-size: 14px;
+    background: linear-gradient(transparent, rgba(20, 8, 4, 0.88));
+  }
+</style>

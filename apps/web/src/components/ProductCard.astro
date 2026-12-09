@@ -1,0 +1,143 @@
+---
+import type { Product } from "@maggies/core";
+import { PRODUCT_CATEGORIES, formatNaira } from "@maggies/core";
+
+interface Props {
+  product: Product;
+  /** `teaser` is the square home page card; `grid` is the 4:5 shop card. */
+  variant?: "teaser" | "grid";
+}
+
+const { product, variant = "grid" } = Astro.props;
+const comingSoon = product.status === "coming_soon";
+const category = PRODUCT_CATEGORIES.find((c) => c.value === product.category)?.label;
+const href = `/shop/${product.slug}`;
+---
+
+{
+  comingSoon && variant === "grid" ? (
+    <div class="product-card">
+      <div class="product-card__soon">
+        <span class="product-card__marker">Coming soon</span>
+        {product.description && <span class="product-card__soon-text">{product.description}</span>}
+        <form class="product-card__notify" method="post" action="/api/waitlist" data-api-form data-success="We’ll email you when it’s ready.">
+          <input type="hidden" name="product" value={product.slug} />
+          <label class="sr-only" for={`notify-${product.slug}`}>Email address</label>
+          <input id={`notify-${product.slug}`} class="input-pill" type="email" name="email" placeholder="you@example.com" required />
+          <button type="submit" class="btn btn--white btn--md">Notify me</button>
+          <p class="form-status" data-form-status aria-live="polite"></p>
+        </form>
+      </div>
+      <span class="product-card__text">
+        {category && <span class="product-card__category">{category}</span>}
+        <span class="product-card__name">{product.name}</span>
+      </span>
+    </div>
+  ) : (
+    <a class:list={["card", "product-card", `product-card--${variant}`]} href={href}>
+      <span class="picture-slot product-card__image">
+        {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" decoding="async" /> : `${product.name} photo`}
+      </span>
+      <span class="product-card__text">
+        {variant === "grid" && category && <span class="product-card__category">{category}</span>}
+        <span class="product-card__row">
+          <span>{product.name}</span>
+          <span class:list={["product-card__price", { "product-card__price--soon": comingSoon }]}>
+            {comingSoon ? "Coming soon" : formatNaira(product.priceKobo)}
+          </span>
+        </span>
+      </span>
+    </a>
+  )
+}
+
+<style>
+  .product-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    color: var(--mh-cocoa);
+  }
+  .product-card__image {
+    aspect-ratio: 4 / 5;
+    border-radius: 20px;
+  }
+  .product-card--teaser .product-card__image {
+    aspect-ratio: 1;
+    border-radius: 18px;
+  }
+  .product-card__text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .product-card__category {
+    font-size: 13px;
+    color: var(--mh-text-muted);
+    font-weight: 600;
+  }
+  .product-card__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-weight: 700;
+    font-size: 18px;
+  }
+  .product-card--teaser .product-card__row {
+    font-size: 17px;
+  }
+  .product-card__name {
+    font-weight: 700;
+    font-size: 18px;
+  }
+  .product-card__price {
+    color: var(--mh-tomato-deep);
+    white-space: nowrap;
+  }
+  .product-card__price--soon {
+    color: var(--mh-text-muted);
+  }
+  .product-card__soon {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    border-radius: 20px;
+    background: var(--mh-tomato);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--mh-white);
+    text-align: center;
+    padding: 32px;
+  }
+  .product-card__marker {
+    font-family: var(--mh-font-hand);
+    font-size: 40px;
+    line-height: 1.1;
+    transform: rotate(-4deg);
+  }
+  .product-card__soon-text {
+    font-size: 16px;
+    line-height: 1.5;
+    max-width: 240px;
+  }
+  .product-card__notify {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    width: 100%;
+    max-width: 260px;
+  }
+  .product-card__notify .input-pill {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+  }
+  .product-card__notify .form-status[data-tone] {
+    color: var(--mh-white);
+    font-size: 14px;
+  }
+</style>

@@ -1,0 +1,61 @@
+---
+interface Props {
+  source: string;
+  /** `inline` is the home page form; `tile` sits on the red related-posts tile. */
+  variant?: "inline" | "tile";
+  buttonLabel?: string;
+}
+
+const { source, variant = "inline", buttonLabel = variant === "tile" ? "Join" : "Sign me up" } = Astro.props;
+const id = `nl-${source}`;
+---
+
+<form
+  class:list={["newsletter", `newsletter--${variant}`]}
+  method="post"
+  action="/api/newsletter"
+  data-api-form
+  data-success="You’re in! Look out for Friday’s recipe."
+>
+  <input type="hidden" name="source" value={source} />
+  <label for={id} class="sr-only">Email address</label>
+  <input id={id} class="input-pill" type="email" name="email" placeholder="you@example.com" autocomplete="email" required />
+  <button type="submit" class="btn btn--dark">{buttonLabel}</button>
+  <p class="form-status" data-form-status aria-live="polite"></p>
+</form>
+
+<style>
+  .newsletter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+  }
+  .newsletter--inline {
+    max-width: 520px;
+    justify-content: center;
+  }
+  .newsletter--inline .input-pill {
+    flex: 1 1 260px;
+  }
+  .newsletter .form-status {
+    flex-basis: 100%;
+  }
+  .newsletter--tile {
+    gap: 8px;
+  }
+  .newsletter--tile .input-pill {
+    flex: 1 1 160px;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 0;
+    font-size: 15px;
+  }
+  .newsletter--tile .btn {
+    min-height: 48px;
+    padding: 0 20px;
+  }
+  .newsletter--tile .form-status[data-tone] {
+    color: var(--mh-white);
+  }
+</style>

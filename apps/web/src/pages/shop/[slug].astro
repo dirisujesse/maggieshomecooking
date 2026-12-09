@@ -1,0 +1,57 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import ProductCard from "../../components/ProductCard.astro";
+import ProductDetail from "../../components/ProductDetail.astro";
+import Icon from "../../components/Icon.astro";
+import { getProductBySlug, listProducts } from "@maggies/core/db";
+import { db, siteSettings } from "../../lib/db";
+
+const DB = db();
+const product = await getProductBySlug(DB, Astro.params.slug ?? "");
+if (!product || product.status === "hidden") return Astro.rewrite("/404");
+
+const [settings, all] = await Promise.all([siteSettings(), listProducts(DB)]);
+const more = all.filter((p) => p.id !== product.id && p.status === "on_sale").slice(0, 3);
+---
+
+<Layout title={product.name} description={product.description || undefined} image={product.imageUrl}>
+  <SiteHeader slot="header" action="basket" channelUrl={settings.channel_url} />
+
+  <section class="container top">
+    <a class="arrow-link" href="/shop"><Icon name="arrow-left" />Back to the shop</a>
+    <ProductDetail product={product} settings={settings} level="h1" />
+  </section>
+
+  {
+    more.length > 0 && (
+      <section class="container more">
+        <h2 class="h-sub">More from the shop</h2>
+        <div class="grid grid--fill" style="--min: 280px; --gap: 32px 24px">
+          {more.map((p) => (
+            <ProductCard product={p} />
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <SiteFooter slot="footer" settings={settings} variant="shop" />
+</Layout>
+
+<style>
+  .top {
+    padding-top: 40px;
+    padding-bottom: 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .more {
+    padding-bottom: 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+</style>
