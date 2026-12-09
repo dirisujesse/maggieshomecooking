@@ -1,0 +1,129 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import Icon from "../../components/Icon.astro";
+import { siteSettings } from "../../lib/db";
+
+const settings = await siteSettings();
+---
+
+<Layout title="Basket" noindex>
+  <SiteHeader slot="header" action="basket" channelUrl={settings.channel_url} />
+
+  <section class="container basket">
+    <a class="arrow-link" href="/shop"><Icon name="arrow-left" />Keep shopping</a>
+    <h1 class="h-page">Your basket</h1>
+    <div class="basket__layout">
+      <div class="basket__lines" data-basket-lines>
+        <p class="empty">Loading your basket…</p>
+      </div>
+      <aside class="basket__summary" aria-label="Order summary">
+        <h2>Summary</h2>
+        <p class="basket__total"><span>Total</span><strong data-basket-total>—</strong></p>
+        <button type="button" class="btn btn--primary" disabled>Checkout opens soon</button>
+        <p class="muted basket__note">
+          Online payment isn’t switched on yet. Your basket is saved on this device so it’ll be ready when it is.
+        </p>
+      </aside>
+    </div>
+  </section>
+
+  <SiteFooter slot="footer" settings={settings} variant="shop" />
+</Layout>
+
+<script>
+  import { readBasket, writeBasket } from "../../scripts/site";
+  import { formatNaira } from "@maggies/core";
+
+  const list = document.querySelector<HTMLElement>("[data-basket-lines]")!;
+  const totalEl = document.querySelector<HTMLElement>("[data-basket-total]")!;
+
+  function escape(text: string) {
+    return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  }
+
+  function render() {
+    const lines = readBasket();
+    if (!lines.length) {
+      list.innerHTML = `<p class="empty">Your basket is empty. <a href="/shop">Visit the shop</a></p>`;
+      totalEl.textContent = "—";
+      return;
+    }
+    list.innerHTML = lines
+      .map(
+        (line, i) => `<div class="line">
+          <div><strong>${escape(line.name)}</strong>${line.option ? `<span class="muted"> · ${escape(line.option)}</span>` : ""}
+          <div class="muted">${line.quantity} × ${formatNaira(line.priceKobo)}</div></div>
+          <button type="button" class="btn btn--soft btn--sm" data-remove="${i}">Remove</button>
+        </div>`,
+      )
+      .join("");
+    const priced = lines.every((l) => l.priceKobo != null);
+    totalEl.textContent = priced ? formatNaira(lines.reduce((s, l) => s + (l.priceKobo ?? 0) * l.quantity, 0)) : "—";
+  }
+
+  list.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-remove]");
+    if (!button) return;
+    const lines = readBasket();
+    lines.splice(Number(button.dataset.remove), 1);
+    writeBasket(lines);
+  });
+  document.addEventListener("basket:change", render);
+  render();
+</script>
+
+<style>
+  .basket {
+    padding-top: 40px;
+    padding-bottom: 88px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .basket__layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+    align-items: flex-start;
+  }
+  .basket__lines {
+    flex: 999 1 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .basket__lines :global(.line) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 20px;
+    border-radius: var(--mh-radius-md);
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+  }
+  .basket__summary {
+    flex: 1 1 300px;
+    padding: 28px;
+    border-radius: var(--mh-radius-lg);
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .basket__summary h2 {
+    font-size: 24px;
+  }
+  .basket__total {
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+  }
+  .basket__note {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+</style>

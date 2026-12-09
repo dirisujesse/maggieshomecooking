@@ -1,0 +1,511 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SectionHeading from "../components/SectionHeading.astro";
+import RecipeCard from "../components/RecipeCard.astro";
+import ShortCard from "../components/ShortCard.astro";
+import CollectionCard from "../components/CollectionCard.astro";
+import BlogCard from "../components/BlogCard.astro";
+import ProductCard from "../components/ProductCard.astro";
+import NewsletterForm from "../components/NewsletterForm.astro";
+import Icon from "../components/Icon.astro";
+import markWhiteUrl from "@maggies/brand/assets/mark-white.svg?url";
+import { formatDate } from "@maggies/core";
+import { listCollections, listLivePosts, listLiveShorts, listProducts } from "@maggies/core/db";
+import { db, siteSettings } from "../lib/db";
+import { postImage, postUrl } from "../lib/posts";
+
+const DB = db();
+const [settings, latestVideo, latest, shorts, collections, blog, products] = await Promise.all([
+  siteSettings(),
+  listLivePosts(DB, { withVideo: true, limit: 1 }),
+  listLivePosts(DB, { limit: 12 }),
+  listLiveShorts(DB, { limit: 8 }),
+  listCollections(DB),
+  listLivePosts(DB, { limit: 3 }),
+  listProducts(DB),
+]);
+
+const hero = latestVideo.posts[0] ?? latest.posts[0] ?? null;
+const heroImage = hero ? postImage(hero) : null;
+const recipes = latest.posts.filter((p) => p.video || p.shorts.length).slice(0, 4);
+const featuredCollections = collections.filter((c) => c.featured).slice(0, 4);
+const shopTeaser = [
+  ...products.filter((p) => p.status === "on_sale").slice(0, 3),
+  ...products.filter((p) => p.status === "coming_soon").slice(0, 1),
+];
+const videoCount = settings.channel_video_count;
+const mediaKit = settings.media_kit_url;
+---
+
+<Layout>
+  <SiteHeader slot="header" channelUrl={settings.channel_url} />
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container hero__inner">
+      <div class="hero__copy">
+        <span class="hero__badge"><span class="hero__dot"></span>New recipe every Friday</span>
+        <h1 class="hero__title">
+          Healthy home cooking for the <span class="hero__accent"
+            >whole family<svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"
+              ><path d="M4 6c60 26 232 26 292 0" fill="none" stroke="#FFC21A" stroke-width="7" stroke-linecap="round"
+              ></path></svg
+            ></span
+          >.
+        </h1>
+        <p class="lede hero__lede">
+          I’m Maggie — a home cook, baker, wife and stay-at-home mum. I share wholesome Nigerian recipes, healthy swaps,
+          postpartum-friendly meals and pastry tutorials, all cooked in my own kitchen.
+        </p>
+        <div class="hero__actions">
+          {
+            hero && (
+              <a class="btn btn--primary" href={postUrl(hero)}>
+                <Icon name="play" />
+                Watch the latest recipe
+              </a>
+            )
+          }
+          <a class="btn btn--outline" href="/recipes">{videoCount ? `Browse ${videoCount} videos` : "Browse the videos"}</a>
+        </div>
+      </div>
+      <div class="hero__art">
+        <div class="hero__circle" aria-hidden="true"></div>
+        <div class="hero__ring" aria-hidden="true"></div>
+        {
+          hero && (
+            <a class="card hero__card" href={postUrl(hero)}>
+              <span class="hero__thumb">
+                {heroImage && <img src={heroImage} alt="" fetchpriority="high" />}
+                <span class="hero__play">
+                  <span>
+                    <Icon name="play-round" size={26} color="var(--mh-tomato)" />
+                  </span>
+                </span>
+              </span>
+              <span class="hero__caption">
+                <span class="eyebrow hero__date">Latest · {formatDate(hero.publishAt)}</span>
+                <span class="hero__card-title">{hero.video?.title ?? hero.title}</span>
+              </span>
+            </a>
+          )
+        }
+        {settings.hero_sticker && <span class="hero__sticker" aria-hidden="true">{settings.hero_sticker}</span>}
+      </div>
+    </div>
+  </section>
+
+  <!-- Latest recipes -->
+  {
+    recipes.length > 0 && (
+      <section class="band">
+        <div class="container section">
+          <SectionHeading eyebrow="Fresh from the kitchen" title="Latest recipes" linkHref="/recipes" linkLabel="See all videos" />
+          <div class="grid" style="--min: 250px">
+            {recipes.map((post) => (
+              <RecipeCard post={post} />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  <!-- Shorts -->
+  {
+    shorts.shorts.length > 0 && (
+      <section>
+        <div class="container section shorts-section">
+          <SectionHeading eyebrow="60 seconds or less" title="Quick bites" linkHref="/recipes?format=shorts" linkLabel="All Shorts" />
+          <div class="shorts-row">
+            {shorts.shorts.map((short) => (
+              <ShortCard short={short} />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  <!-- Collections -->
+  {
+    featuredCollections.length > 0 && (
+      <section class="container collections">
+        <h2 class="h-section">Cook by collection</h2>
+        <div class="grid" style="--min: 260px; --gap: 20px">
+          {featuredCollections.map((collection) => (
+            <CollectionCard collection={collection} />
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <!-- About -->
+  <section id="about" class="band">
+    <div class="container about">
+      <div class="picture-slot about__picture">
+        {settings.about_image_url ? <img src={settings.about_image_url} alt="Maggie in her kitchen" /> : "Portrait — Maggie in her kitchen"}
+      </div>
+      <div class="about__copy">
+        <span class="eyebrow">Meet Maggie</span>
+        <h2 class="h-section">Learned from my mother. Cooked for my family. Shared with you.</h2>
+        <p class="lede">
+          I studied linguistics, but the kitchen has always been my happy place. I started cooking with my mum as a teenager,
+          and today I develop recipes for my family and friends — focused on healthy meal plans and wholesome, homemade food.
+        </p>
+        {
+          settings.substack_url && (
+            <a class="arrow-link" href={settings.substack_url} rel="noopener">
+              Read my notes from home on Substack
+              <Icon name="arrow-right" />
+            </a>
+          )
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Blog -->
+  {
+    blog.posts.length > 0 && (
+      <section>
+        <div class="container section">
+          <SectionHeading eyebrow="The blog" title="Written recipes & notes" linkHref="/blog" linkLabel="All posts" />
+          <div class="grid" style="--min: 320px">
+            {blog.posts.map((post) => (
+              <BlogCard post={post} />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  <!-- Shop teaser -->
+  {
+    shopTeaser.length > 0 && (
+      <section class="band band--top">
+        <div class="container section">
+          <SectionHeading eyebrow="The shop" title="Cook in Maggie’s colours" linkHref="/shop" linkLabel="Visit the shop" />
+          <div class="grid" style="--min: 250px; --gap: 24px">
+            {shopTeaser.map((product) => (
+              <ProductCard product={product} variant="teaser" />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  <!-- Partner band -->
+  <section class="partner-band">
+    <img src={markWhiteUrl} alt="" aria-hidden="true" class="partner-band__mark" />
+    <div class="container partner-band__inner">
+      <div class="partner-band__copy">
+        <h2>Bring your brand into Maggie’s kitchen.</h2>
+        <p>
+          Sponsored recipes, product integrations and series partnerships for food, kitchen and family brands — made the way
+          Maggie cooks: honestly.
+        </p>
+      </div>
+      <div class="partner-band__actions">
+        <a class="btn btn--white" href="/partner">Partner with us</a>
+        {mediaKit && <a class="btn btn--ghost-light" href={mediaKit}>Download the media kit</a>}
+        <a class="btn btn--pepper" href="/partner#support">Support the kitchen</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Newsletter -->
+  <section>
+    <div class="newsletter-section">
+      <h2>Friday’s recipe, in your inbox</h2>
+      <p class="lede">One email a week with the new video, the written recipe and a shopping list.</p>
+      <NewsletterForm source="home" />
+    </div>
+  </section>
+
+  <SiteFooter slot="footer" settings={settings} variant="full" />
+</Layout>
+
+<style>
+  /* hero */
+  .hero {
+    position: relative;
+    overflow: hidden;
+  }
+  .hero__inner {
+    padding-top: 72px;
+    padding-bottom: 96px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+    gap: 56px;
+    align-items: center;
+  }
+  .hero__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .hero__badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: var(--mh-radius-pill);
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mh-tomato-deep);
+  }
+  .hero__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--mh-tomato);
+  }
+  .hero__title {
+    font-size: clamp(44px, 5.6vw, 76px);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .hero__accent {
+    position: relative;
+    white-space: nowrap;
+    color: var(--mh-tomato);
+  }
+  .hero__accent svg {
+    position: absolute;
+    left: 2%;
+    bottom: -14px;
+    width: 96%;
+    height: 18px;
+  }
+  .hero__lede {
+    max-width: 520px;
+    font-size: 19px;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .hero__art {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    padding: 24px 0;
+  }
+  .hero__circle,
+  .hero__ring {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .hero__circle {
+    width: min(520px, 92%);
+    background: var(--mh-tomato);
+  }
+  .hero__ring {
+    width: min(420px, 74%);
+    border: 2px dashed rgba(255, 255, 255, 0.55);
+  }
+  .hero__card {
+    position: relative;
+    width: min(500px, 100%);
+    background: var(--mh-white);
+    border-radius: var(--mh-radius-lg);
+    padding: 12px;
+    box-shadow: 0 30px 60px -20px rgba(80, 20, 10, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .hero__thumb {
+    position: relative;
+    display: block;
+    border-radius: 14px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    background: var(--mh-chip);
+  }
+  .hero__thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .hero__play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hero__play > span {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hero__caption {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 8px 8px;
+  }
+  .hero__date {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+  }
+  .hero__card-title {
+    font-family: var(--mh-font-display);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .hero__sticker {
+    position: absolute;
+    right: 2%;
+    top: 4%;
+    transform: rotate(8deg);
+    background: var(--mh-pepper);
+    color: var(--mh-cocoa);
+    font-family: var(--mh-font-hand);
+    font-size: 24px;
+    padding: 10px 16px;
+    border-radius: var(--mh-radius-sm);
+    box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.3);
+  }
+
+  /* shorts */
+  .shorts-section {
+    padding-bottom: 72px;
+    gap: 32px;
+  }
+  .shorts-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(180px, 1fr);
+    gap: 18px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+  }
+  .shorts-row > :global(*) {
+    scroll-snap-align: start;
+  }
+
+  /* collections */
+  .collections {
+    padding-bottom: 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  /* about */
+  .about {
+    padding-top: 88px;
+    padding-bottom: 88px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 56px;
+    align-items: center;
+  }
+  .about__picture {
+    aspect-ratio: 4 / 3;
+    border-radius: 24px;
+  }
+  .about__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .about__copy .lede {
+    line-height: 1.65;
+  }
+
+  .band--top {
+    border-bottom: 0;
+  }
+
+  /* partner band */
+  .partner-band {
+    position: relative;
+    overflow: hidden;
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+  }
+  .partner-band__mark {
+    position: absolute;
+    right: -80px;
+    top: -60px;
+    width: 420px;
+    height: 420px;
+    opacity: 0.14;
+  }
+  .partner-band__inner {
+    position: relative;
+    padding-top: 88px;
+    padding-bottom: 88px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 40px;
+    align-items: center;
+  }
+  .partner-band__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .partner-band__copy h2 {
+    font-size: clamp(36px, 4.2vw, 48px);
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+  }
+  .partner-band__copy p {
+    font-size: 18px;
+    line-height: 1.6;
+    max-width: 520px;
+  }
+  .partner-band__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  /* newsletter */
+  .newsletter-section {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 88px var(--mh-gutter);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+  .newsletter-section h2 {
+    font-size: clamp(32px, 4vw, 40px);
+    letter-spacing: -0.02em;
+  }
+  .newsletter-section .lede {
+    font-size: 17px;
+  }
+</style>

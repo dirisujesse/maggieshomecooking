@@ -1,0 +1,91 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import ProductCard from "../../components/ProductCard.astro";
+import ProductDetail from "../../components/ProductDetail.astro";
+import { PRODUCT_CATEGORIES } from "@maggies/core";
+import { listProducts } from "@maggies/core/db";
+import { db, siteSettings } from "../../lib/db";
+
+const category = PRODUCT_CATEGORIES.find((c) => c.value === Astro.url.searchParams.get("category")) ?? null;
+const [settings, products] = await Promise.all([siteSettings(), listProducts(db(), { category: category?.value })]);
+const featured = products.find((p) => p.featured && p.status === "on_sale") ?? null;
+const rest = products.filter((p) => p !== featured);
+---
+
+<Layout title="Shop" description="The apron from the videos and a few kitchen favourites from Maggie’s Home Cooking.">
+  <SiteHeader slot="header" action="basket" channelUrl={settings.channel_url} />
+
+  <section class="container intro">
+    <div class="intro__copy">
+      <span class="eyebrow">The shop</span>
+      <h1 class="h-page">Kitchen kit, Maggie’s way</h1>
+      <p class="lede">
+        The apron from the videos and a few kitchen favourites. Every order helps keep new recipes coming every Friday.
+      </p>
+    </div>
+    <nav class="filter-pills" aria-label="Category">
+      <a class="pill" href="/shop" aria-current={!category ? "true" : undefined}>All</a>
+      {
+        PRODUCT_CATEGORIES.map((c) => (
+          <a class="pill" href={`/shop?category=${c.value}`} aria-current={category?.value === c.value ? "true" : undefined}>
+            {c.label}
+          </a>
+        ))
+      }
+    </nav>
+  </section>
+
+  {
+    featured && (
+      <section class="container featured">
+        <ProductDetail product={featured} settings={settings} />
+      </section>
+    )
+  }
+
+  <section class="container grid-section">
+    <h2 class="h-sub">{category ? category.label : "Everything in the shop"}</h2>
+    {
+      rest.length ? (
+        <div class="grid grid--fill" style="--min: 320px; --gap: 32px 24px">
+          {rest.map((product) => (
+            <ProductCard product={product} />
+          ))}
+        </div>
+      ) : (
+        <p class="empty">Nothing here yet — new kit is on the way.</p>
+      )
+    }
+  </section>
+
+  <SiteFooter slot="footer" settings={settings} variant="shop" />
+</Layout>
+
+<style>
+  .intro {
+    padding-top: 64px;
+    padding-bottom: 40px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+  }
+  .intro__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 620px;
+  }
+  .featured {
+    padding-bottom: 64px;
+  }
+  .grid-section {
+    padding-bottom: 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+</style>

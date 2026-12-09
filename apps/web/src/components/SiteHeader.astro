@@ -1,0 +1,121 @@
+---
+import markUrl from "@maggies/brand/assets/mark.svg?url";
+import markWhiteUrl from "@maggies/brand/assets/mark-white.svg?url";
+import wordmarkUrl from "@maggies/brand/assets/wordmark.svg?url";
+import wordmarkWhiteUrl from "@maggies/brand/assets/wordmark-white.svg?url";
+import Icon from "./Icon.astro";
+import { NAV, isCurrent } from "../lib/site";
+
+interface Props {
+  /** `red` sits on the tomato hero of the partner page. */
+  variant?: "light" | "red";
+  action?: "subscribe" | "basket" | "none";
+  channelUrl?: string;
+}
+
+const { variant = "light", action = "subscribe", channelUrl = "https://www.youtube.com/@maggiesHomeCooking" } = Astro.props;
+const onRed = variant === "red";
+const path = Astro.url.pathname;
+---
+
+<header class:list={["site-header", { "site-header--red": onRed }]}>
+  <div class="container site-header__inner">
+    <a href="/" class="site-header__brand" aria-label="Maggie’s Home Cooking — home">
+      <img src={onRed ? markWhiteUrl : markUrl} alt="" width="48" height="48" />
+      <img src={onRed ? wordmarkWhiteUrl : wordmarkUrl} alt="" width="125" height="50" />
+    </a>
+    <nav class="site-header__nav" aria-label="Main">
+      {
+        NAV.map((item) => (
+          <a href={item.href} aria-current={isCurrent(path, item.match) ? "page" : undefined}>
+            {item.label}
+          </a>
+        ))
+      }
+    </nav>
+    {
+      action === "subscribe" && (
+        <a class="btn btn--primary btn--sm" href={`${channelUrl}?sub_confirmation=1`} rel="noopener">
+          <Icon name="youtube" />
+          Subscribe
+        </a>
+      )
+    }
+    {
+      action === "basket" && (
+        <a class="btn btn--outline btn--sm site-header__basket" href="/shop/basket" data-basket-link aria-label="Basket, 0 items">
+          <Icon name="bag" size={20} />
+          Basket · <span data-basket-count>0</span>
+        </a>
+      )
+    }
+  </div>
+</header>
+
+<style>
+  .site-header {
+    background: var(--mh-dough);
+    border-bottom: 1px solid var(--mh-line);
+  }
+  .site-header--red {
+    position: relative;
+    background: transparent;
+    border-bottom: 0;
+  }
+  .site-header__inner {
+    padding-top: 18px;
+    padding-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 32px;
+  }
+  .site-header__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+  }
+  .site-header__brand img {
+    display: block;
+    flex: none;
+  }
+  .site-header__nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 28px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .site-header__nav a {
+    color: var(--mh-cocoa);
+    text-decoration: none;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .site-header__nav a:hover,
+  .site-header__nav a[aria-current="page"] {
+    color: var(--mh-tomato-deep);
+  }
+  .site-header--red .site-header__nav a {
+    color: var(--mh-white);
+  }
+  .site-header--red .site-header__nav a:hover {
+    color: #ffe6a3;
+  }
+  .site-header--red .site-header__nav a[aria-current="page"] {
+    color: var(--mh-white);
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  @media (max-width: 720px) {
+    .site-header__nav {
+      order: 3;
+      width: 100%;
+      gap: 4px 20px;
+    }
+  }
+</style>

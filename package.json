@@ -1,0 +1,21 @@
+{
+  "name": "maggies-home-cooking",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev:web": "node init && pnpm --filter @maggies/web dev",
+    "dev:admin": "node init && pnpm --filter @maggies/admin dev",
+    "build": "node init && pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "db:migrate:local": "wrangler d1 migrations apply maggies --local --config apps/admin/wrangler.jsonc --persist-to .wrangler/state",
+    "db:seed:local": "wrangler d1 execute maggies --local --config apps/admin/wrangler.jsonc --persist-to .wrangler/state --file packages/core/seed/seed.sql",
+    "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local && pnpm db:seed:local",
+    "db:migrate:remote": "wrangler d1 migrations apply maggies --remote --config apps/admin/wrangler.jsonc"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.172.1"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.dev.vars
+!.env.example
+*.log
+.DS_Store
+config.bat

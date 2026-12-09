@@ -1,0 +1,329 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import RecipeCard from "../../components/RecipeCard.astro";
+import ShortCard from "../../components/ShortCard.astro";
+import Icon from "../../components/Icon.astro";
+import { formatDate } from "@maggies/core";
+import { getFeaturedLivePost, listCollections, listLivePosts, listLiveShorts } from "@maggies/core/db";
+import { db, siteSettings } from "../../lib/db";
+import { postImage, postUrl } from "../../lib/posts";
+import { NOTES_COLLECTION } from "../../lib/site";
+
+const VIDEOS_PER_PAGE = 12;
+const SHORTS_PER_PAGE = 18;
+
+const params = Astro.url.searchParams;
+const DB = db();
+const collections = (await listCollections(DB)).filter((c) => c.slug !== NOTES_COLLECTION);
+const collection = collections.find((c) => c.slug === params.get("collection")) ?? null;
+const format = params.get("format") === "shorts" ? "shorts" : "videos";
+const q = (params.get("q") ?? "").trim().slice(0, 80);
+const page = Math.max(1, Math.min(50, Number(params.get("page")) || 1));
+const filtered = Boolean(collection || q);
+
+/** Builds a link to this page with some parameters changed. */
+function link(changes: Record<string, string | null>) {
+  const next = new URLSearchParams(params);
+  next.delete("page");
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) next.set(key, value);
+    else next.delete(key);
+  }
+  const query = next.toString();
+  return query ? `/recipes?${query}` : "/recipes";
+}
+
+const [settings, featured, videos, shorts] = await Promise.all([
+  siteSettings(),
+  format === "videos" && !filtered ? getFeaturedLivePost(DB) : Promise.resolve(null),
+  format === "videos"
+    ? listLivePosts(DB, { collection: collection?.slug, q, withVideo: true, limit: VIDEOS_PER_PAGE * page + 1 })
+    : Promise.resolve({ posts: [], total: 0 }),
+  listLiveShorts(DB, {
+    collection: collection?.slug,
+    q,
+    limit: format === "shorts" ? SHORTS_PER_PAGE * page : 6,
+  }),
+]);
+
+const featuredPost = featured?.video ? featured : null;
+const gridPosts = videos.posts.filter((p) => p.id !== featuredPost?.id).slice(0, VIDEOS_PER_PAGE * page);
+const moreVideos = videos.total - (featuredPost ? 1 : 0) > gridPosts.length;
+const moreShorts = shorts.total > shorts.shorts.length;
+const featuredImage = featuredPost ? postImage(featuredPost) : null;
+const videoCount = settings.channel_video_count;
+const nextPage = `${link({})}${link({}).includes("?") ? "&" : "?"}page=${page + 1}`;
+---
+
+<Layout
+  title={collection ? `${collection.name} recipes` : "Recipes & videos"}
+  description="Every video has a written recipe on the blog — ingredients, method and a shopping list."
+>
+  <SiteHeader slot="header" channelUrl={settings.channel_url} />
+
+  <section class="container intro">
+    <div class="intro__top">
+      <div class="intro__copy">
+        <span class="eyebrow">{videoCount ? `${videoCount} videos · new every Friday` : "New every Friday"}</span>
+        <h1 class="h-page">{collection ? collection.name : "Recipes & videos"}</h1>
+        <p class="lede">
+          {collection?.description || "Every video has a written recipe on the blog — ingredients, method and a shopping list."}
+        </p>
+      </div>
+      <form role="search" class="search" action="/recipes" method="get">
+        {collection && <input type="hidden" name="collection" value={collection.slug} />}
+        {format === "shorts" && <input type="hidden" name="format" value="shorts" />}
+        <label for="vid-search" class="sr-only">Search recipes</label>
+        <span class="search__field">
+          <Icon name="search" size={20} color="var(--mh-text-muted)" />
+          <input id="vid-search" class="input-pill" type="search" name="q" value={q} placeholder="Search jollof, granola, stew…" />
+        </span>
+      </form>
+    </div>
+    <div class="intro__filters">
+      <nav class="filter-pills" aria-label="Filter by collection">
+        <a class="pill" href={link({ collection: null })} aria-current={!collection ? "true" : undefined}>All</a>
+        {
+          collections.map((c) => (
+            <a class="pill" href={link({ collection: c.slug })} aria-current={collection?.slug === c.slug ? "true" : undefined}>
+              {c.name}
+            </a>
+          ))
+        }
+      </nav>
+      <nav class="segmented" aria-label="Format">
+        <a href={link({ format: null })} aria-current={format === "videos" ? "true" : undefined}>Videos</a>
+        <a href={link({ format: "shorts" })} aria-current={format === "shorts" ? "true" : undefined}>Shorts</a>
+      </nav>
+    </div>
+    {
+      q && (
+        <p class="muted results">
+          Results for “{q}” · <a href={link({ q: null })}>Clear search</a>
+        </p>
+      )
+    }
+  </section>
+
+  {
+    featuredPost && (
+      <section class="container featured-wrap">
+        <a class="card featured" href={postUrl(featuredPost)}>
+          <span class="featured__image">
+            {featuredImage && <img src={featuredImage} alt="" />}
+            <span class="featured__badge">Featured</span>
+          </span>
+          <span class="featured__body">
+            <span class="eyebrow featured__meta">
+              {[featuredPost.collection?.name, formatDate(featuredPost.publishAt)].filter(Boolean).join(" · ")}
+            </span>
+            <span class="featured__title">{featuredPost.title}</span>
+            {featuredPost.summary && <span class="featured__summary">{featuredPost.summary}</span>}
+            <span class="featured__cta">
+              <Icon name="play" />
+              Watch &amp; read the recipe
+            </span>
+          </span>
+        </a>
+      </section>
+    )
+  }
+
+  {
+    format === "videos" && (
+      <section class="container block">
+        <h2 class="h-sub">{filtered ? "Videos" : "Latest videos"}</h2>
+        {gridPosts.length ? (
+          <div class="grid" style="--min: 340px; --gap: 28px 24px">
+            {gridPosts.map((post) => (
+              <RecipeCard post={post} variant="meta" />
+            ))}
+          </div>
+        ) : (
+          <p class="empty">No videos here yet — try another collection or search.</p>
+        )}
+        {moreVideos && (
+          <div class="more">
+            <a class="btn btn--outline" href={nextPage}>
+              Load more
+            </a>
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  <section class="container block block--last">
+    <div class="shorts-head">
+      <h2 class="h-sub">Shorts</h2>
+      <span class="muted">Quick tips, one minute or less</span>
+    </div>
+    {
+      shorts.shorts.length ? (
+        <div class="grid grid--fill" style="--min: 160px; --gap: 18px">
+          {shorts.shorts.map((short) => (
+            <ShortCard short={short} size="sm" />
+          ))}
+        </div>
+      ) : (
+        <p class="empty">No Shorts here yet.</p>
+      )
+    }
+    {
+      moreShorts && (
+        <div class="more">
+          <a class="btn btn--outline" href={format === "shorts" ? nextPage : link({ format: "shorts" })}>
+            {format === "shorts" ? "Load more" : "See all Shorts"}
+          </a>
+        </div>
+      )
+    }
+  </section>
+
+  <SiteFooter slot="footer" settings={settings} />
+</Layout>
+
+<style>
+  .intro {
+    padding-top: 64px;
+    padding-bottom: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .intro__top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+  }
+  .intro__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 640px;
+  }
+  .search {
+    display: flex;
+    flex: 0 1 380px;
+    min-width: 260px;
+  }
+  .search__field {
+    position: relative;
+    display: flex;
+    width: 100%;
+  }
+  .search__field :global(svg) {
+    position: absolute;
+    left: 18px;
+    top: 16px;
+  }
+  .search__field input {
+    width: 100%;
+    padding-left: 48px;
+  }
+  .intro__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 8px;
+  }
+  .results {
+    margin-top: -8px;
+  }
+  .featured-wrap {
+    padding-top: 16px;
+    padding-bottom: 56px;
+  }
+  .featured {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+    background: var(--mh-white);
+    border: 1px solid var(--mh-line);
+    border-radius: 24px;
+    overflow: hidden;
+  }
+  .featured__image {
+    position: relative;
+    display: block;
+    min-height: 320px;
+    background: var(--mh-chip);
+  }
+  .featured__image img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .featured__badge {
+    position: absolute;
+    left: 20px;
+    top: 20px;
+    padding: 6px 12px;
+    border-radius: var(--mh-radius-pill);
+    background: var(--mh-tomato);
+    color: var(--mh-white);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .featured__body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    padding: 40px;
+  }
+  .featured__meta {
+    letter-spacing: 0.12em;
+  }
+  .featured__title {
+    font-family: var(--mh-font-display);
+    font-size: clamp(28px, 3vw, 36px);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+  }
+  .featured__summary {
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--mh-text-soft);
+  }
+  .featured__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    color: var(--mh-tomato-deep);
+  }
+  .block {
+    padding-bottom: 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .block--last {
+    padding-bottom: 72px;
+  }
+  .shorts-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .shorts-head .muted {
+    font-size: 15px;
+  }
+  .more {
+    display: flex;
+    justify-content: center;
+    padding-top: 16px;
+  }
+</style>
