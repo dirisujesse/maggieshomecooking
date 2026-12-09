@@ -673,11 +673,32 @@ export async function saveProduct(db: D1Database, id: string | null, input: Prod
   return next;
 }
 
-export async function addToWaitlist(db: D1Database, productId: string, email: string): Promise<void> {
-  await db
+/** Adds an email to a product's waitlist. False when it was already on it. */
+export async function addToWaitlist(db: D1Database, productId: string, email: string): Promise<boolean> {
+  const result = await db
     .prepare("INSERT INTO product_waitlist (product_id, email) VALUES (?, ?) ON CONFLICT DO NOTHING")
-    .bind(productId, email)
+    .bind(productId, email.toLowerCase())
     .run();
+  return result.meta.changes > 0;
+}
+
+/** Waitlist emails not yet told that the product is on sale. */
+export async function pendingWaitlist(db: D1Database, productId: string, limit = 100): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT email FROM product_waitlist WHERE product_id = ? AND notified_at IS NULL ORDER BY created_at LIMIT ?")
+    .bind(productId, limit)
+    .all<{ email: string }>();
+  return results.map((r) => r.email);
+}
+
+export async function markWaitlistNotified(db: D1Database, productId: string, emails: string[]): Promise<void> {
+  if (!emails.length) return;
+  const now = nowIso();
+  await db.batch(
+    emails.map((email) =>
+      db.prepare("UPDATE product_waitlist SET notified_at = ? WHERE product_id = ? AND email = ?").bind(now, productId, email),
+    ),
+  );
 }
 
 export async function listOrders(db: D1Database, limit = 10): Promise<Order[]> {
@@ -784,15 +805,135 @@ export async function supporterSummary(db: D1Database, monthStartIso: string) {
   };
 }
 
-export async function addSubscriber(db: D1Database, email: string, source: string): Promise<void> {
+const newToken = () => crypto.randomUUID().replace(/-/g, "");
+
+/**
+ * Subscribes an email, or re-subscribes one that had unsubscribed.
+ * `added` is false when the address was already subscribed.
+ */
+export async function addSubscriber(
+  db: D1Database,
+  email: string,
+  source: string,
+): Promise<{ added: boolean; unsubscribeToken: string }> {
+  const address = email.toLowerCase();
+  const existing = await db
+    .prepare("SELECT unsubscribe_token, unsubscribed_at FROM newsletter_subscribers WHERE email = ?")
+    .bind(address)
+    .first<{ unsubscribe_token: string | null; unsubscribed_at: string | null }>();
+  if (existing && !existing.unsubscribed_at && existing.unsubscribe_token) {
+    return { added: false, unsubscribeToken: existing.unsubscribe_token };
+  }
+  const token = existing?.unsubscribe_token ?? newToken();
   await db
-    .prepare("INSERT INTO newsletter_subscribers (email, source) VALUES (?, ?) ON CONFLICT(email) DO NOTHING")
-    .bind(email.toLowerCase(), source)
+    .prepare(
+      `INSERT INTO newsletter_subscribers (email, source, unsubscribe_token) VALUES (?, ?, ?)
+       ON CONFLICT(email) DO UPDATE SET unsubscribed_at = NULL, unsubscribe_token = excluded.unsubscribe_token`,
+    )
+    .bind(address, source, token)
     .run();
+  return { added: true, unsubscribeToken: token };
+}
+
+/** Unsubscribes by the token in an email's unsubscribe link. Returns the email, or null for an unknown token. */
+export async function unsubscribe(db: D1Database, token: string): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `UPDATE newsletter_subscribers SET unsubscribed_at = COALESCE(unsubscribed_at, ?)
+       WHERE unsubscribe_token = ? RETURNING email`,
+    )
+    .bind(nowIso(), token)
+    .first<{ email: string }>();
+  return row?.email ?? null;
+}
+
+export interface NewsletterIssue {
+  id: string;
+  subject: string;
+  body: string;
+  linkUrl: string | null;
+  linkLabel: string | null;
+  status: "sending" | "sent";
+  sentCount: number;
+  failedCount: number;
+  lastEmail: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+const toIssue = (r: Row): NewsletterIssue => ({
+  id: r.id as string,
+  subject: r.subject as string,
+  body: r.body as string,
+  linkUrl: (r.link_url as string | null) ?? null,
+  linkLabel: (r.link_label as string | null) ?? null,
+  status: r.status as NewsletterIssue["status"],
+  sentCount: Number(r.sent_count),
+  failedCount: Number(r.failed_count),
+  lastEmail: (r.last_email as string | null) ?? null,
+  createdAt: r.created_at as string,
+  finishedAt: (r.finished_at as string | null) ?? null,
+});
+
+export async function createIssue(
+  db: D1Database,
+  input: { subject: string; body: string; linkUrl: string | null; linkLabel: string | null },
+): Promise<NewsletterIssue> {
+  const row = await db
+    .prepare("INSERT INTO newsletter_issues (id, subject, body, link_url, link_label) VALUES (?, ?, ?, ?, ?) RETURNING *")
+    .bind(newId("issue"), input.subject, input.body, input.linkUrl, input.linkLabel)
+    .first<Row>();
+  return toIssue(row!);
+}
+
+export async function getIssue(db: D1Database, id: string): Promise<NewsletterIssue | null> {
+  const row = await db.prepare("SELECT * FROM newsletter_issues WHERE id = ?").bind(id).first<Row>();
+  return row ? toIssue(row) : null;
+}
+
+export async function listIssues(db: D1Database, limit = 10): Promise<NewsletterIssue[]> {
+  const { results } = await db.prepare("SELECT * FROM newsletter_issues ORDER BY created_at DESC LIMIT ?").bind(limit).all<Row>();
+  return results.map(toIssue);
+}
+
+/** The next subscribers an issue goes to, in email order after the last one sent. */
+export async function issueRecipients(
+  db: D1Database,
+  issue: NewsletterIssue,
+  limit: number,
+): Promise<{ email: string; unsubscribeToken: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT email, unsubscribe_token FROM newsletter_subscribers
+       WHERE unsubscribed_at IS NULL AND email > ? ORDER BY email LIMIT ?`,
+    )
+    .bind(issue.lastEmail ?? "", limit)
+    .all<{ email: string; unsubscribe_token: string }>();
+  return results.map((r) => ({ email: r.email, unsubscribeToken: r.unsubscribe_token }));
+}
+
+export async function recordIssueBatch(
+  db: D1Database,
+  id: string,
+  batch: { sent: number; failed: number; lastEmail: string | null; done: boolean },
+): Promise<NewsletterIssue | null> {
+  const row = await db
+    .prepare(
+      `UPDATE newsletter_issues SET sent_count = sent_count + ?, failed_count = failed_count + ?,
+         last_email = COALESCE(?, last_email),
+         status = CASE WHEN ? THEN 'sent' ELSE status END,
+         finished_at = CASE WHEN ? THEN ? ELSE finished_at END
+       WHERE id = ? RETURNING *`,
+    )
+    .bind(batch.sent, batch.failed, batch.lastEmail, batch.done ? 1 : 0, batch.done ? 1 : 0, nowIso(), id)
+    .first<Row>();
+  return row ? toIssue(row) : null;
 }
 
 export async function countSubscribers(db: D1Database): Promise<number> {
-  const row = await db.prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers").first<{ n: number }>();
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers WHERE unsubscribed_at IS NULL")
+    .first<{ n: number }>();
   return row?.n ?? 0;
 }
 

@@ -1,0 +1,6 @@
+# Copy to .dev.vars for `pnpm dev:web`. These override the production vars in wrangler.jsonc.
+SITE_URL=http://localhost:4321
+ADMIN_URL=http://localhost:5174
+# Optional: lets the scheduled sync run locally (curl "http://localhost:4321/cdn-cgi/handler/scheduled").
+# YOUTUBE_API_KEY=
+# YOUTUBE_CHANNEL_ID=

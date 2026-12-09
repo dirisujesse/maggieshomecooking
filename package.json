@@ -8,10 +8,10 @@
     "dev:admin": "pnpm --filter @maggies/admin dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "db:migrate:local": "wrangler d1 migrations apply maggies --local --config apps/admin/wrangler.jsonc --persist-to .wrangler/state",
-    "db:seed:local": "wrangler d1 execute maggies --local --config apps/admin/wrangler.jsonc --persist-to .wrangler/state --file packages/core/seed/seed.sql",
+    "db:migrate:local": "wrangler d1 migrations apply maggies --local --config apps/web/wrangler.jsonc --persist-to .wrangler/state",
+    "db:seed:local": "wrangler d1 execute maggies --local --config apps/web/wrangler.jsonc --persist-to .wrangler/state --file packages/core/seed/seed.sql",
     "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local && pnpm db:seed:local",
-    "db:migrate:remote": "wrangler d1 migrations apply maggies --remote --config apps/admin/wrangler.jsonc"
+    "db:migrate:remote": "wrangler d1 migrations apply maggies --remote --config apps/web/wrangler.jsonc"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261207.1",

@@ -1,0 +1,67 @@
+---
+import { unsubscribe } from "@maggies/core/db";
+import Layout from "../../layouts/Layout.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
+import { db, siteSettings } from "../../lib/db";
+
+// Links in emails open this page (GET shows a button, so mail scanners can't unsubscribe anyone).
+// The button posts back here, and so does the one-click List-Unsubscribe header in mail apps.
+const token = (Astro.url.searchParams.get("token") ?? "").trim().slice(0, 64);
+let state: "confirm" | "done" | "unknown" = token ? "confirm" : "unknown";
+
+if (Astro.request.method === "POST" && token) {
+  const email = await unsubscribe(db(), token);
+  state = email ? "done" : "unknown";
+  if (Astro.request.headers.get("content-type")?.includes("application/x-www-form-urlencoded")) {
+    const form = await Astro.request.formData();
+    // RFC 8058 one-click posts have no page to show.
+    if (form.get("List-Unsubscribe") === "One-Click") return new Response(null, { status: email ? 200 : 404 });
+  }
+}
+const settings = await siteSettings();
+---
+
+<Layout title="Newsletter" noindex>
+  <SiteHeader slot="header" channelUrl={settings.channel_url} />
+  <section class="container leave">
+    {state === "confirm" && (
+      <>
+        <h1 class="h-page">Leave the Friday recipe email?</h1>
+        <p class="lede">You’ll stop getting the newsletter. You can join again any time.</p>
+        <form method="post">
+          <button class="btn btn--primary" type="submit">Unsubscribe</button>
+        </form>
+      </>
+    )}
+    {state === "done" && (
+      <>
+        <h1 class="h-page">You’re unsubscribed.</h1>
+        <p class="lede">Sorry to see you go. The recipes will still be here whenever you’re hungry.</p>
+        <a class="btn btn--outline" href="/recipes">Browse recipes</a>
+      </>
+    )}
+    {state === "unknown" && (
+      <>
+        <h1 class="h-page">That link didn’t work.</h1>
+        <p class="lede">
+          It may be incomplete. Use the unsubscribe link at the bottom of any newsletter email
+          {settings.contact_email && <>, or write to <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a></>}.
+        </p>
+      </>
+    )}
+  </section>
+  <SiteFooter slot="footer" settings={settings} />
+</Layout>
+
+<style>
+  .leave {
+    padding-top: 120px;
+    padding-bottom: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+</style>

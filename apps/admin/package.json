@@ -2,11 +2,17 @@
   "name": "@maggies/admin",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib": "./src/lib/index.ts",
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "build": "pnpm typecheck && vite build",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
-    "deploy": "vite build && wrangler pages deploy dist"
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "deploy": "vite build && cf deploy"
   },
   "dependencies": {
     "@maggies/brand": "workspace:*",
@@ -14,21 +20,18 @@
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-image": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
-    "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
-    "hono": "^5.0.0",
-    "jose": "^6.3.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router": "^8.5.3"
+    "jose": "^6.1.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261207.1",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
-    "typescript": "5.9.3",
-    "vite": "^8.4.2",
+    "@sveltejs/adapter-cloudflare": "^10.0.0",
+    "@sveltejs/kit": "^3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "cf": "^1.0.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
     "wrangler": "^4.172.1"
   }
 }

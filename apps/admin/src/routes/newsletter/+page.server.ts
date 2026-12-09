@@ -1,0 +1,71 @@
+import { fail } from "@sveltejs/kit";
+import { env } from "cloudflare:workers";
+import { countSubscribers, createIssue, getIssue, isEmail, issueRecipients, listIssues, recordIssueBatch } from "@maggies/core/db";
+import { newsletterIssue } from "@maggies/core/email";
+import { send, siteUrl } from "#lib/server/mail.ts";
+import { nullableStr, payload, str, type Json } from "#lib/server/parse.ts";
+import type { Actions, PageServerLoad } from "./$types";
+
+/** Emails per action call. The page keeps calling until everyone has it, so no request runs long. */
+const BATCH = 25;
+
+export const load: PageServerLoad = async ({ locals }) => {
+	const db = env.DB;
+	const [total, recent, issues] = await Promise.all([
+		countSubscribers(db),
+		db
+			.prepare("SELECT email, source, created_at, unsubscribed_at FROM newsletter_subscribers ORDER BY created_at DESC LIMIT 20")
+			.all<{ email: string; source: string; created_at: string; unsubscribed_at: string | null }>(),
+		listIssues(db, 10),
+	]);
+	return { total, recent: recent.results, issues, testAddress: isEmail(locals.user.email) ? locals.user.email : null };
+};
+
+function parseIssue(body: Json) {
+	const subject = str(body.subject, 200)?.trim();
+	const text = str(body.body, 20_000)?.trim();
+	const linkUrl = nullableStr(body.linkUrl, 1000) ?? null;
+	if (!subject || !text) return { error: "Add a subject and a message." } as const;
+	if (linkUrl && !/^https?:\/\//.test(linkUrl)) return { error: "The button link needs to start with https://" } as const;
+	return { subject, body: text, linkUrl, linkLabel: linkUrl ? (nullableStr(body.linkLabel, 60) ?? null) : null };
+}
+
+export const actions: Actions = {
+	/** Sends one copy to the signed-in person, with a sample unsubscribe link. */
+	test: async ({ request, locals }) => {
+		const issue = parseIssue(await payload(request));
+		if ("error" in issue) return fail(400, { error: issue.error });
+		const to = locals.user.email;
+		if (!isEmail(to)) return fail(400, { error: "There’s no email address for your sign-in to send a test to." });
+		const result = await send({ to, ...newsletterIssue(issue, siteUrl("/newsletter/unsubscribe?token=test")) });
+		return result.sent ? { message: `Test sent to ${to}.` } : fail(502, { error: `The test wasn’t sent: ${result.reason}` });
+	},
+
+	create: async ({ request }) => {
+		const input = parseIssue(await payload(request));
+		if ("error" in input) return fail(400, { error: input.error });
+		if (!(await countSubscribers(env.DB))) return fail(400, { error: "There’s nobody to send to yet." });
+		return { issue: await createIssue(env.DB, input) };
+	},
+
+	/** Sends the next batch of an issue. */
+	sendBatch: async ({ request }) => {
+		const id = str((await payload(request)).id, 40);
+		const issue = id ? await getIssue(env.DB, id) : null;
+		if (!issue) return fail(404, { error: "Issue not found." });
+		if (issue.status === "sent") return { issue };
+		const recipients = await issueRecipients(env.DB, issue, BATCH);
+		const outcomes = await Promise.all(
+			recipients.map((r) => send({ to: r.email, ...newsletterIssue(issue, siteUrl(`/newsletter/unsubscribe?token=${r.unsubscribeToken}`)) })),
+		);
+		const failed = outcomes.flatMap((o) => (o.sent ? [] : [o.reason]));
+		if (failed.length) console.warn(`Newsletter batch: ${failed.length} not sent, e.g. ${failed[0]}`);
+		const updated = await recordIssueBatch(env.DB, issue.id, {
+			sent: outcomes.length - failed.length,
+			failed: failed.length,
+			lastEmail: recipients.at(-1)?.email ?? null,
+			done: recipients.length < BATCH,
+		});
+		return { issue: updated };
+	},
+};

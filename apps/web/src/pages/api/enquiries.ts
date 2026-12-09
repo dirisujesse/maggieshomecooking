@@ -1,7 +1,9 @@
 import type { APIRoute } from "astro";
 import { PARTNERSHIP_FORMATS } from "@maggies/core";
 import { createDeal, isEmail } from "@maggies/core/db";
-import { clean, db, json, readBody, sameOrigin } from "../../lib/db";
+import { enquiryAlert, enquiryThanks } from "@maggies/core/email";
+import { clean, db, json, readBody, sameOrigin, siteSettings } from "../../lib/db";
+import { adminUrl, ownerAddress, sendLater } from "../../lib/mail";
 
 export const POST: APIRoute = async ({ request }) => {
   if (!sameOrigin(request)) return json({ error: "Not allowed." }, 403);
@@ -19,7 +21,7 @@ export const POST: APIRoute = async ({ request }) => {
   const format = (PARTNERSHIP_FORMATS as readonly string[]).includes(body.format ?? "") ? body.format! : "Not sure yet";
   const publishDate = /^\d{4}-\d{2}-\d{2}$/.test(body.publishDate ?? "") ? body.publishDate! : null;
 
-  await createDeal(db(), {
+  const deal = await createDeal(db(), {
     brand,
     format,
     email,
@@ -29,5 +31,10 @@ export const POST: APIRoute = async ({ request }) => {
     message,
     stage: "enquiry",
   });
+
+  const settings = await siteSettings();
+  const owner = ownerAddress(settings, "partnerships");
+  if (owner) sendLater({ to: owner, ...enquiryAlert(deal, adminUrl()) });
+  sendLater({ to: email, ...enquiryThanks(deal, Number(settings.reply_days) || null, owner ?? undefined) });
   return json({ message: "Thank you — your enquiry is with Maggie." });
 };

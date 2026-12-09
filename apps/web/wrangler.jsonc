@@ -3,9 +3,20 @@
   "name": "maggies-web",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  // Astro's handler plus the scheduled YouTube sync.
+  "main": "./src/worker.ts",
   "assets": { "binding": "ASSETS" },
   "observability": { "enabled": true },
+  "routes": [{ "pattern": "maggieshomecooking.com", "custom_domain": true }],
+  "triggers": { "crons": ["0 */3 * * *"] },
+  "vars": {
+    "SITE_URL": "https://maggieshomecooking.com",
+    "ADMIN_URL": "https://admin.maggieshomecooking.com",
+    "EMAIL_FROM": "Maggie’s Home Cooking <hello@maggieshomecooking.com>"
+  },
+  // YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are secrets: `wrangler secret put` them.
+  "send_email": [{ "name": "EMAIL" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "maggies-media" }],
   "d1_databases": [
     {
       "binding": "DB",
