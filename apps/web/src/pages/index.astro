@@ -73,7 +73,8 @@ const mediaKit = settings.media_kit_url;
       </div>
       <div class="hero__art">
         <div class="hero__circle" aria-hidden="true"></div>
-        <div class="hero__ring" aria-hidden="true"></div>
+        {!hero && <img class="hero__portrait" src="/images/maggie-round.jpg" alt="Maggie in her kitchen" fetchpriority="high" width="600" height="600" />}
+        <div class={hero ? "hero__ring" : "hero__ring hero__ring--outer"} aria-hidden="true"></div>
         {
           hero && (
             <a class="card hero__card" href={postUrl(hero)}>
@@ -147,7 +148,7 @@ const mediaKit = settings.media_kit_url;
   <section id="about" class="band">
     <div class="container about">
       <div class="picture-slot about__picture">
-        {settings.about_image_url ? <img src={settings.about_image_url} alt="Maggie in her kitchen" /> : "Portrait — Maggie in her kitchen"}
+        <img src={settings.about_image_url || "/images/maggie-kitchen.jpg"} alt="Maggie in her kitchen" loading="lazy" />
       </div>
       <div class="about__copy">
         <span class="eyebrow">Meet Maggie</span>
@@ -320,6 +321,21 @@ const mediaKit = settings.media_kit_url;
   .hero__ring {
     width: min(420px, 74%);
     border: 2px dashed rgba(255, 255, 255, 0.55);
+  }
+  .hero__portrait {
+    position: relative;
+    width: min(430px, 76%);
+    height: auto;
+    align-self: center;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    margin: 6% 0;
+    box-shadow: 0 30px 60px -20px rgba(80, 20, 10, 0.45);
+  }
+  .hero__ring--outer {
+    width: min(476px, 84%);
   }
   .hero__card {
     position: relative;
