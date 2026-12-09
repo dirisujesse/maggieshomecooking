@@ -17,6 +17,7 @@ import type {
   Settings,
   Supporter,
   Video,
+  VideoKind,
 } from "./types";
 import { slugify } from "./format";
 
@@ -266,33 +267,51 @@ export async function getLivePostBySlug(db: D1Database, slug: string): Promise<P
 }
 
 /** Shorts for the website, each with the slug of the post it belongs to (if any). */
-export async function listLiveShorts(
+/** A video as the website lists it: its post's slug only once that post is live. */
+export type ListedVideo = Video & { postSlug: string | null; collectionName: string | null };
+
+/**
+ * Lists synced videos or Shorts, newest first, whether or not their post is
+ * published yet. A video whose post is live links to it; any other links to YouTube.
+ */
+export async function listLiveVideos(
   db: D1Database,
-  query: { collection?: string | null; q?: string | null; limit?: number; offset?: number } = {},
-): Promise<{ shorts: (Video & { postSlug: string | null })[]; total: number }> {
-  const where = ["v.kind = 'short'", `(v.post_id IS NULL OR ${LIVE_POST_SQL})`];
-  const params: unknown[] = [];
+  query: { kind?: VideoKind; collection?: string | null; q?: string | null; limit?: number; offset?: number } = {},
+): Promise<{ videos: ListedVideo[]; total: number }> {
+  const where = ["v.kind = ?"];
+  const params: unknown[] = [query.kind ?? "video"];
   if (query.collection) {
     where.push("p.collection_slug = ?");
     params.push(query.collection);
   }
   if (query.q) {
-    where.push("(v.title LIKE ? OR p.title LIKE ?)");
+    where.push(`(v.title LIKE ? OR (${LIVE_POST_SQL} AND p.title LIKE ?))`);
     params.push(`%${query.q}%`, `%${query.q}%`);
   }
   const whereSql = where.join(" AND ");
-  const from = "FROM videos v LEFT JOIN posts p ON p.id = v.post_id";
+  const from = "FROM videos v LEFT JOIN posts p ON p.id = v.post_id LEFT JOIN collections c ON c.slug = p.collection_slug";
   const [{ results }, countRow] = await Promise.all([
     db
-      .prepare(`SELECT v.*, p.slug AS post_slug ${from} WHERE ${whereSql} ORDER BY v.published_at DESC LIMIT ? OFFSET ?`)
+      .prepare(
+        `SELECT v.*, CASE WHEN ${LIVE_POST_SQL} THEN p.slug END AS post_slug, c.name AS collection_name ${from} WHERE ${whereSql} ORDER BY v.published_at DESC LIMIT ? OFFSET ?`,
+      )
       .bind(...params, query.limit ?? 12, query.offset ?? 0)
       .all<Row>(),
     db.prepare(`SELECT COUNT(*) AS n ${from} WHERE ${whereSql}`).bind(...params).first<{ n: number }>(),
   ]);
   return {
-    shorts: results.map((r) => ({ ...toVideo(r), postSlug: str(r.post_slug) })),
+    videos: results.map((r) => ({ ...toVideo(r), postSlug: str(r.post_slug), collectionName: str(r.collection_name) })),
     total: countRow?.n ?? 0,
   };
+}
+
+/** Shorts for the website; see {@link listLiveVideos}. */
+export async function listLiveShorts(
+  db: D1Database,
+  query: { collection?: string | null; q?: string | null; limit?: number; offset?: number } = {},
+): Promise<{ shorts: ListedVideo[]; total: number }> {
+  const { videos, total } = await listLiveVideos(db, { ...query, kind: "short" });
+  return { shorts: videos, total };
 }
 
 /* --- admin: posts --- */

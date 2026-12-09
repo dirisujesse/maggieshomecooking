@@ -1,0 +1,45 @@
+---
+import type { ListedVideo } from "@maggies/core/db";
+import { formatDate } from "@maggies/core";
+import { videoUrl } from "../lib/posts";
+
+interface Props {
+  video: ListedVideo;
+}
+
+const { video } = Astro.props;
+const href = videoUrl(video);
+const external = href.startsWith("http");
+const meta = [video.collectionName, formatDate(video.publishedAt), video.postSlug ? "Recipe on the blog" : "Watch on YouTube"];
+---
+
+<a class="card video-card" href={href} rel={external ? "noopener" : undefined}>
+  {
+    video.thumbnailUrl ? (
+      <img class="media" src={video.thumbnailUrl} alt="" loading="lazy" decoding="async" />
+    ) : (
+      <span class="media video-card__blank" aria-hidden="true" />
+    )
+  }
+  <span class="card-title">{video.title}</span>
+  <span class="video-card__meta">{meta.filter(Boolean).join(" · ")}</span>
+</a>
+
+<style>
+  .video-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .video-card .media {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  .video-card__blank {
+    display: block;
+  }
+  .video-card__meta {
+    font-size: 14px;
+    color: var(--mh-text-muted);
+  }
+</style>

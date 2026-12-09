@@ -2,11 +2,11 @@
 import Layout from "../../layouts/Layout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
-import RecipeCard from "../../components/RecipeCard.astro";
+import VideoCard from "../../components/VideoCard.astro";
 import ShortCard from "../../components/ShortCard.astro";
 import Icon from "../../components/Icon.astro";
 import { formatDate } from "@maggies/core";
-import { getFeaturedLivePost, listCollections, listLivePosts, listLiveShorts } from "@maggies/core/db";
+import { getFeaturedLivePost, listCollections, listLiveShorts, listLiveVideos } from "@maggies/core/db";
 import { db, siteSettings } from "../../lib/db";
 import { postImage, postUrl } from "../../lib/posts";
 import { NOTES_COLLECTION } from "../../lib/site";
@@ -39,8 +39,8 @@ const [settings, featured, videos, shorts] = await Promise.all([
   siteSettings(),
   format === "videos" && !filtered ? getFeaturedLivePost(DB) : Promise.resolve(null),
   format === "videos"
-    ? listLivePosts(DB, { collection: collection?.slug, q, withVideo: true, limit: VIDEOS_PER_PAGE * page + 1 })
-    : Promise.resolve({ posts: [], total: 0 }),
+    ? listLiveVideos(DB, { collection: collection?.slug, q, limit: VIDEOS_PER_PAGE * page + 1 })
+    : Promise.resolve({ videos: [], total: 0 }),
   listLiveShorts(DB, {
     collection: collection?.slug,
     q,
@@ -49,8 +49,10 @@ const [settings, featured, videos, shorts] = await Promise.all([
 ]);
 
 const featuredPost = featured?.video ? featured : null;
-const gridPosts = videos.posts.filter((p) => p.id !== featuredPost?.id).slice(0, VIDEOS_PER_PAGE * page);
-const moreVideos = videos.total - (featuredPost ? 1 : 0) > gridPosts.length;
+const featuredVideoId = featuredPost?.video?.youtubeId;
+const listed = videos.videos.filter((v) => v.youtubeId !== featuredVideoId);
+const gridVideos = listed.slice(0, VIDEOS_PER_PAGE * page);
+const moreVideos = videos.total - (videos.videos.length - listed.length) > gridVideos.length;
 const moreShorts = shorts.total > shorts.shorts.length;
 const featuredImage = featuredPost ? postImage(featuredPost) : null;
 const videoCount = settings.channel_video_count;
@@ -135,10 +137,10 @@ const nextPage = `${link({})}${link({}).includes("?") ? "&" : "?"}page=${page + 
     format === "videos" && (
       <section class="container block">
         <h2 class="h-sub">{filtered ? "Videos" : "Latest videos"}</h2>
-        {gridPosts.length ? (
+        {gridVideos.length ? (
           <div class="grid" style="--min: 340px; --gap: 28px 24px">
-            {gridPosts.map((post) => (
-              <RecipeCard post={post} variant="meta" />
+            {gridVideos.map((video) => (
+              <VideoCard video={video} />
             ))}
           </div>
         ) : (

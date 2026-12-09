@@ -7,9 +7,15 @@ export function postImage(post: PostWithMedia): string | null {
 
 export const postUrl = (post: { slug: string }) => `/blog/${post.slug}`;
 
-/** Where a Short leads: its post when it has one, else YouTube. */
-export const shortUrl = (short: Video & { postSlug?: string | null }) =>
-  short.postSlug ? `/blog/${short.postSlug}` : `https://www.youtube.com/shorts/${short.youtubeId}`;
+/** Where a video or Short leads: its post once that is live, else YouTube. */
+export const videoUrl = (video: Video & { postSlug?: string | null }) =>
+  video.postSlug
+    ? `/blog/${video.postSlug}`
+    : video.kind === "short"
+      ? `https://www.youtube.com/shorts/${video.youtubeId}`
+      : `https://www.youtube.com/watch?v=${video.youtubeId}`;
+
+export const shortUrl = videoUrl;
 
 export function chipClass(collection: Collection | null): string {
   if (!collection) return "chip";

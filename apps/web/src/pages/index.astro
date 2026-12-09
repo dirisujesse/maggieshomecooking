@@ -4,6 +4,7 @@ import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SectionHeading from "../components/SectionHeading.astro";
 import RecipeCard from "../components/RecipeCard.astro";
+import VideoCard from "../components/VideoCard.astro";
 import ShortCard from "../components/ShortCard.astro";
 import CollectionCard from "../components/CollectionCard.astro";
 import BlogCard from "../components/BlogCard.astro";
@@ -12,12 +13,12 @@ import NewsletterForm from "../components/NewsletterForm.astro";
 import Icon from "../components/Icon.astro";
 import markWhiteUrl from "@maggies/brand/assets/mark-white.svg?url";
 import { formatDate } from "@maggies/core";
-import { listCollections, listLivePosts, listLiveShorts, listProducts } from "@maggies/core/db";
+import { listCollections, listLivePosts, listLiveShorts, listLiveVideos, listProducts } from "@maggies/core/db";
 import { db, siteSettings } from "../lib/db";
-import { postImage, postUrl } from "../lib/posts";
+import { postImage, postUrl, videoUrl } from "../lib/posts";
 
 const DB = db();
-const [settings, latestVideo, latest, shorts, collections, blog, products] = await Promise.all([
+const [settings, latestVideo, latest, shorts, collections, blog, products, videos] = await Promise.all([
   siteSettings(),
   listLivePosts(DB, { withVideo: true, limit: 1 }),
   listLivePosts(DB, { limit: 12 }),
@@ -25,11 +26,17 @@ const [settings, latestVideo, latest, shorts, collections, blog, products] = awa
   listCollections(DB),
   listLivePosts(DB, { limit: 3 }),
   listProducts(DB),
+  listLiveVideos(DB, { limit: 4 }),
 ]);
 
 const hero = latestVideo.posts[0] ?? latest.posts[0] ?? null;
 const heroImage = hero ? postImage(hero) : null;
 const recipes = latest.posts.filter((p) => p.video || p.shorts.length).slice(0, 4);
+// Until recipe posts are published, the hero and "Latest recipes" show the newest videos.
+const heroVideo = hero ? null : (videos.videos[0] ?? null);
+const heroLink = hero ? postUrl(hero) : heroVideo ? videoUrl(heroVideo) : null;
+const heroExternal = Boolean(heroLink?.startsWith("http"));
+const latestVideos = recipes.length ? [] : videos.videos;
 const featuredCollections = collections.filter((c) => c.featured).slice(0, 4);
 const shopTeaser = [
   ...products.filter((p) => p.status === "on_sale").slice(0, 3),
@@ -61,8 +68,8 @@ const mediaKit = settings.media_kit_url;
         </p>
         <div class="hero__actions">
           {
-            hero && (
-              <a class="btn btn--primary" href={postUrl(hero)}>
+            heroLink && (
+              <a class="btn btn--primary" href={heroLink} rel={heroExternal ? "noopener" : undefined}>
                 <Icon name="play" />
                 Watch the latest recipe
               </a>
@@ -73,13 +80,13 @@ const mediaKit = settings.media_kit_url;
       </div>
       <div class="hero__art">
         <div class="hero__circle" aria-hidden="true"></div>
-        {!hero && <img class="hero__portrait" src="/images/maggie-round.jpg" alt="Maggie in her kitchen" fetchpriority="high" width="600" height="600" />}
-        <div class={hero ? "hero__ring" : "hero__ring hero__ring--outer"} aria-hidden="true"></div>
+        {!heroLink && <img class="hero__portrait" src="/images/maggie-round.jpg" alt="Maggie in her kitchen" fetchpriority="high" width="600" height="600" />}
+        <div class={heroLink ? "hero__ring" : "hero__ring hero__ring--outer"} aria-hidden="true"></div>
         {
-          hero && (
-            <a class="card hero__card" href={postUrl(hero)}>
+          heroLink && (
+            <a class="card hero__card" href={heroLink} rel={heroExternal ? "noopener" : undefined}>
               <span class="hero__thumb">
-                {heroImage && <img src={heroImage} alt="" fetchpriority="high" />}
+                {(heroImage ?? heroVideo?.thumbnailUrl) && <img src={heroImage ?? heroVideo?.thumbnailUrl} alt="" fetchpriority="high" />}
                 <span class="hero__play">
                   <span>
                     <Icon name="play-round" size={26} color="var(--mh-tomato)" />
@@ -87,8 +94,8 @@ const mediaKit = settings.media_kit_url;
                 </span>
               </span>
               <span class="hero__caption">
-                <span class="eyebrow hero__date">Latest · {formatDate(hero.publishAt)}</span>
-                <span class="hero__card-title">{hero.video?.title ?? hero.title}</span>
+                <span class="eyebrow hero__date">Latest · {formatDate(hero ? hero.publishAt : heroVideo!.publishedAt)}</span>
+                <span class="hero__card-title">{hero ? (hero.video?.title ?? hero.title) : heroVideo!.title}</span>
               </span>
             </a>
           )
@@ -100,13 +107,16 @@ const mediaKit = settings.media_kit_url;
 
   <!-- Latest recipes -->
   {
-    recipes.length > 0 && (
+    (recipes.length > 0 || latestVideos.length > 0) && (
       <section class="band">
         <div class="container section">
           <SectionHeading eyebrow="Fresh from the kitchen" title="Latest recipes" linkHref="/recipes" linkLabel="See all videos" />
           <div class="grid" style="--min: 250px">
             {recipes.map((post) => (
               <RecipeCard post={post} />
+            ))}
+            {latestVideos.map((video) => (
+              <VideoCard video={video} />
             ))}
           </div>
         </div>
