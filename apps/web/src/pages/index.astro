@@ -354,11 +354,11 @@ const jsonLd = {
     transform: translate(-50%, -50%);
   }
   .hero__circle {
-    width: min(520px, 92%);
+    width: min(540px, 100%);
     background: var(--mh-tomato);
   }
   .hero__ring {
-    width: min(420px, 74%);
+    width: min(480px, 89%);
     border: 2px dashed rgba(255, 255, 255, 0.55);
   }
   .hero__portrait {
@@ -378,7 +378,8 @@ const jsonLd = {
   }
   .hero__card {
     position: relative;
-    width: min(500px, 100%);
+    width: min(400px, 80%);
+    margin: 9% 0;
     background: var(--mh-white);
     border-radius: var(--mh-radius-lg);
     padding: 12px;
@@ -429,9 +430,13 @@ const jsonLd = {
   }
   .hero__card-title {
     font-family: var(--mh-font-display);
-    font-size: 22px;
+    font-size: clamp(18px, 1.2rem + 0.4vw, 22px);
     font-weight: 600;
     line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .hero__sticker {
     position: absolute;
