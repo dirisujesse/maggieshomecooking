@@ -51,31 +51,28 @@ pnpm build
 
 ## Deploying to Cloudflare
 
-### 1. Create the database and the bucket
+Both apps deploy from this repository with Workers Builds (Workers & Pages → Create → Import a repository). Create **two** apps from the same repository:
 
-```bash
-npx wrangler d1 create maggies
-```
+| Setting | Website | Dashboard |
+| --- | --- | --- |
+| Project name | `maggies-web` | `maggies-admin` |
+| Build command | `pnpm run build` | `pnpm run build` |
+| Deploy command | `pnpm run release` | `pnpm run release` |
+| Preview command | `npx wrangler versions upload` | leave as is; turn preview builds off |
+| Protect with Cloudflare Access | off | off (see below) |
+| Advanced settings → Path (root directory) | `apps/web` | `apps/admin` |
 
-Put the printed `database_id` into **both** `apps/web/wrangler.jsonc` and `DATABASE_ID` in `apps/admin/cloudflare.config.ts` (they hold a placeholder of zeros). Then apply the migrations, and load the seed data if you want the sample posts:
+The project name must match the Worker name in the app’s config, or the build stops.
 
-```bash
-pnpm db:migrate:remote
-```
+The database (`maggies`) and the picture bucket (`maggies-media`) are found by name. The first deploy creates them, and the other app connects to the same ones. The website’s deploy also sets up the database tables, so there is nothing to run by hand. Optional sample posts are in `packages/core/seed/seed.sql`: paste it into the database’s Console tab in the dashboard.
 
-```bash
-npx wrangler d1 execute maggies --remote --config apps/web/wrangler.jsonc --file packages/core/seed/seed.sql
-```
+Each app claims its own domain: maggieshomecooking.com and admin.maggieshomecooking.com. The domain’s DNS must be on Cloudflare.
 
-Create the bucket for uploaded pictures:
+From a terminal instead: `pnpm --filter @maggies/web run deploy` and `pnpm --filter @maggies/admin run deploy`, after `npx wrangler login` and `npx cf auth login`.
 
-```bash
-npx wrangler r2 bucket create maggies-media
-```
+### Email
 
-### 2. Set up sending email
-
-In the Cloudflare dashboard, open **Email Sending** for the account and add `maggieshomecooking.com` as a sending domain, then add the DNS records it asks for (Cloudflare can add them when the domain’s DNS is on Cloudflare). Both apps send from `EMAIL_FROM` (`hello@maggieshomecooking.com`); change it in `apps/web/wrangler.jsonc` and `apps/admin/cloudflare.config.ts` if you want a different address.
+In the Cloudflare dashboard, open **Email Sending** for the account and add `maggieshomecooking.com` as a sending domain, then add the DNS records it asks for. Both apps send from `EMAIL_FROM` (`hello@maggieshomecooking.com`), set in `apps/web/wrangler.jsonc` and `apps/admin/cloudflare.config.ts`.
 
 Who receives what is set in the dashboard under **Settings**:
 
@@ -83,55 +80,38 @@ Who receives what is set in the dashboard under **Settings**:
 - Replies to sponsorship emails come back to the partnerships email (or the contact email if it is empty).
 - People who join the newsletter get a welcome email. People on a product’s waitlist are emailed once, when it goes on sale.
 
-### 3. The website (Worker on maggieshomecooking.com)
+Every three hours the website checks YouTube for new uploads. New long videos become draft posts, and the contact email gets a list of them.
 
-```bash
-pnpm --filter @maggies/web run deploy
-```
-
-This builds the site and runs `wrangler deploy`. The Worker claims `maggieshomecooking.com` as a custom domain, so the domain’s DNS must be on Cloudflare. With Workers Builds (Git integration), use root directory `apps/web`, build command `pnpm build` and deploy command `npx wrangler deploy`.
-
-Every three hours the website Worker checks YouTube for new uploads (`triggers.crons` in `apps/web/wrangler.jsonc`). New long videos become draft posts; Maggie gets an email listing them.
-
-### 4. The dashboard (Worker on admin.maggieshomecooking.com)
-
-```bash
-pnpm --filter @maggies/admin run deploy
-```
-
-This builds the app and runs `cf deploy` (sign in first with `npx cf auth login`). Its settings live in `apps/admin/cloudflare.config.ts`: the `maggies-admin` Worker claims `admin.maggieshomecooking.com` as a custom domain. The dashboard is its own Worker rather than a Pages project, because the SvelteKit Cloudflare adapter now builds Workers only.
-
-### 5. Lock the dashboard with Cloudflare Access
+### Lock the dashboard with Cloudflare Access
 
 The dashboard has no login of its own. It relies on Cloudflare Access (Zero Trust):
 
 1. In Zero Trust → Access → Applications, add a **self-hosted** application for `admin.maggieshomecooking.com`.
 2. Add a policy that allows only Maggie’s (and any helper’s) email addresses.
-3. Copy the application’s **Audience (AUD) tag** and your team domain (for example `maggies.cloudflareaccess.com`) into `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN` in `apps/admin/cloudflare.config.ts`, then deploy again.
+3. Copy the application’s **Audience (AUD) tag** and your team domain (for example `maggies.cloudflareaccess.com`) into `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN` in `apps/admin/cloudflare.config.ts` and push to `main`; Workers Builds deploys it.
 
 Every request checks the Access token’s signature, issuer and audience. If either value is missing, the dashboard answers 503 rather than running unprotected.
 
-### 6. Connect YouTube
+### Connect YouTube
 
-Create a YouTube Data API v3 key in Google Cloud and find the channel ID (it starts with `UC`). Add both as secrets on **both** Workers: the dashboard uses them for the Sync button, the website for the scheduled check.
+You need two values: a YouTube Data API key and the channel ID.
 
-```bash
-npx wrangler secret put YOUTUBE_API_KEY --name maggies-admin
-```
+**The API key**
 
-```bash
-npx wrangler secret put YOUTUBE_CHANNEL_ID --name maggies-admin
-```
+1. Go to console.cloud.google.com and sign in with any Google account. Create a project (any name).
+2. In **APIs & Services → Library**, search for **YouTube Data API v3** and press **Enable**.
+3. In **APIs & Services → Credentials**, press **Create credentials → API key** and copy the key.
+4. Optional but sensible: edit the key and, under API restrictions, allow only YouTube Data API v3.
 
-```bash
-npx wrangler secret put YOUTUBE_API_KEY --config apps/web/wrangler.jsonc
-```
+**The channel ID**
 
-```bash
-npx wrangler secret put YOUTUBE_CHANNEL_ID --config apps/web/wrangler.jsonc
-```
+Sign in to YouTube as the channel, open youtube.com/account_advanced and copy the **Channel ID** (it starts with `UC`).
 
-New long videos become draft posts with their chapters; new Shorts are suggested for the post they most likely belong to.
+**Add them to both Workers**
+
+For `maggies-web` and for `maggies-admin`: Workers & Pages → the Worker → **Settings → Variables and Secrets → Add**. Type **Secret**, name `YOUTUBE_API_KEY`, paste the key; then again for `YOUTUBE_CHANNEL_ID`. Saving deploys them.
+
+Then press **Sync YouTube** in the dashboard. New long videos become draft posts with their chapters; new Shorts are suggested for the post they most likely belong to.
 
 ## What’s set up, and what isn’t yet
 

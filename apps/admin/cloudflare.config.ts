@@ -1,10 +1,5 @@
 import { bindings, defineConfig } from "cf/config";
 
-// Must match `database_id` in apps/web/wrangler.jsonc: both apps share one database
-// (locally, the id also names the shared database file in .wrangler/state).
-// Replace with the id printed by `cf d1 create maggies`.
-const DATABASE_ID = "00000000-0000-0000-0000-000000000000";
-
 export default defineConfig((ctx) => {
   const dev = ctx.mode === "development";
   return {
@@ -15,7 +10,8 @@ export default defineConfig((ctx) => {
       domains: [{ hostname: "admin.maggieshomecooking.com", production: true, previews: false }],
       observability: { enabled: true },
       env: {
-        DB: bindings.d1({ name: "maggies", id: DATABASE_ID }),
+        // Found by name: the first deploy of either app creates the database, the other connects to it.
+        DB: bindings.d1({ name: "maggies" }),
         MEDIA: bindings.r2({ name: "maggies-media" }),
         EMAIL: bindings.sendEmail(),
         SITE_URL: bindings.text(dev ? "http://localhost:4321" : "https://maggieshomecooking.com"),
@@ -25,8 +21,9 @@ export default defineConfig((ctx) => {
         // Cloudflare Access protects the dashboard. Fill these in from the Access application.
         CF_ACCESS_TEAM_DOMAIN: bindings.text(""),
         CF_ACCESS_AUD: bindings.text(""),
-        YOUTUBE_API_KEY: bindings.secret(),
-        YOUTUBE_CHANNEL_ID: bindings.secret(),
+        // YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are optional secrets, added in the Worker's
+        // settings. They are not declared here because a declared secret must exist before
+        // the Worker's first deploy; without them the dashboard says YouTube isn't connected.
       },
     },
   };

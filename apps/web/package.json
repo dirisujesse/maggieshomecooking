@@ -7,7 +7,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "typecheck": "astro check",
-    "deploy": "astro build && wrangler deploy"
+    "deploy": "astro build && pnpm run release",
+    "release": "wrangler deploy && wrangler d1 migrations apply maggies --remote"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.10",

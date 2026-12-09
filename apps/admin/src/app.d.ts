@@ -8,6 +8,13 @@ declare global {
 			message: string;
 		}
 	}
+	namespace Cloudflare {
+		interface Env {
+			/** Optional secrets, set in the Worker's settings. */
+			YOUTUBE_API_KEY?: string;
+			YOUTUBE_CHANNEL_ID?: string;
+		}
+	}
 }
 
 export {};

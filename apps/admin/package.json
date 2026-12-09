@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "deploy": "vite build && cf deploy"
+    "deploy": "vite build && pnpm run release",
+    "release": "cf deploy"
   },
   "dependencies": {
     "@maggies/brand": "workspace:*",

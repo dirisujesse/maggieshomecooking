@@ -14,15 +14,14 @@
     "ADMIN_URL": "https://admin.maggieshomecooking.com",
     "EMAIL_FROM": "Maggie’s Home Cooking <hello@maggieshomecooking.com>"
   },
-  // YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are secrets: `wrangler secret put` them.
+  // YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID are optional secrets, added in the Worker's settings.
   "send_email": [{ "name": "EMAIL" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "maggies-media" }],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "maggies",
-      // Replace with the id printed by `wrangler d1 create maggies`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Found by name: the first deploy creates the database, later ones connect to it.
       "migrations_dir": "../../packages/core/migrations"
     }
   ]
