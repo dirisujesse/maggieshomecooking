@@ -2,7 +2,7 @@ import { fail, redirect } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
 import { dev } from "$app/env";
 import { signInCode } from "@maggies/core/email";
-import { authConfig, checkCode, CODE_MINUTES, discardCode, emailAllowed, normalizeEmail, requestCode, startSession } from "#lib/server/auth.ts";
+import { authConfig, checkCode, CODE_MINUTES, discardCode, canSignIn, normalizeEmail, requestCode, startSession, IDLE_HOURS, SESSION_MAX_DAYS } from "#lib/server/auth.ts";
 import { send } from "#lib/server/mail.ts";
 import { safeNext, setSessionCookie } from "#lib/server/signin.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -12,12 +12,15 @@ export const load: PageServerLoad = async ({ url }) => {
 	return {
 		domain: config.domain,
 		next: safeNext(url.searchParams.get("next")),
+		invitedEmail: normalizeEmail(url.searchParams.get("email") ?? "").slice(0, 200) || null,
 		notice:
 			url.searchParams.get("reason") === "locked"
 				? "Too many wrong authenticator codes. Start again with a new email code."
 				: url.searchParams.get("reason") === "signed-out"
 					? "You’re signed out."
-					: null,
+					: url.searchParams.get("reason") === "expired"
+						? `For safety, you were signed out after ${IDLE_HOURS} hours away or ${SESSION_MAX_DAYS} days signed in. Sign in again to carry on.`
+						: null,
 	};
 };
 
@@ -33,9 +36,9 @@ export const actions: Actions = {
 		const email = normalizeEmail(field(form, "email")).slice(0, 200);
 		const next = safeNext(field(form, "next"));
 		const config = authConfig(env);
-		if (!emailAllowed(email, config)) {
+		if (!(await canSignIn(env.DB, config, email))) {
 			const error = config.domain
-				? `Use your @${config.domain} email address.`
+				? `Use your @${config.domain} email address, or the address your invitation was sent to.`
 				: "Sign-in isn’t set up yet: the studio’s email domain is missing from its settings.";
 			return fail(400, { step: "email", email, next, error });
 		}
@@ -59,7 +62,7 @@ export const actions: Actions = {
 		const email = normalizeEmail(field(form, "email")).slice(0, 200);
 		const next = safeNext(field(form, "next"));
 		const config = authConfig(env);
-		if (!emailAllowed(email, config)) return fail(400, { step: "email", email, next, error: "Start again with your email address." });
+		if (!(await canSignIn(env.DB, config, email))) return fail(400, { step: "email", email, next, error: "Start again with your email address." });
 
 		const check = await checkCode(env.DB, email, field(form, "code"));
 		if (check === "wrong") return fail(400, { step: "code", email, next, error: "That code isn’t right. Use the newest email we sent." });

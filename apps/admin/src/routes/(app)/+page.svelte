@@ -9,6 +9,7 @@
 
 	let { data } = $props();
 	const stats = $derived(data.stats);
+	const money = $derived(data.money);
 	const tileDate = (date: string) => new Date(`${date}T12:00:00Z`);
 </script>
 
@@ -39,16 +40,18 @@
 		<strong>{stats.postsPublished}</strong>
 		<span class="stat__note">{stats.customPublished} custom · {stats.videoPublished} from videos</span>
 	</div>
-	<div class="stat">
-		<span>Shop orders · {monthName(new Date(), TIME_ZONE)}</span>
-		<strong>{stats.ordersThisMonth}</strong>
-		<span class="stat__note">{formatNaira(stats.revenueThisMonthKobo)} revenue</span>
-	</div>
-	<div class="stat">
-		<span>Open sponsorship deals</span>
-		<strong>{stats.openDeals}</strong>
-		<span class="stat__note">{formatNaira(stats.pipelineKobo)} in the pipeline</span>
-	</div>
+	{#if money}
+		<div class="stat">
+			<span>Shop orders · {monthName(new Date(), TIME_ZONE)}</span>
+			<strong>{money.ordersThisMonth}</strong>
+			<span class="stat__note">{formatNaira(money.revenueThisMonthKobo)} revenue</span>
+		</div>
+		<div class="stat">
+			<span>Open sponsorship deals</span>
+			<strong>{money.openDeals}</strong>
+			<span class="stat__note">{formatNaira(money.pipelineKobo)} in the pipeline</span>
+		</div>
+	{/if}
 </div>
 
 <div class="row">
@@ -93,13 +96,14 @@
 	</section>
 </div>
 
+{#if money}
 <div class="row">
 	<section class="panel grow" style="overflow: hidden">
 		<div class="panel__head">
 			<h2 class="panel-title">Latest shop orders</h2>
 			<a class="panel__link" href="/shop">All orders</a>
 		</div>
-		{#if data.orders.length}
+		{#if money.orders.length}
 			<div class="table-wrap">
 				<table class="ad-t" style="min-width: 520px">
 					<thead>
@@ -111,7 +115,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each data.orders as order (order.id)}
+						{#each money.orders as order (order.id)}
 							<tr>
 								<td class="num">#{String(order.number).padStart(4, "0")}</td>
 								<td>{order.items.map((i) => `${i.name} × ${i.quantity}`).join(", ")}</td>
@@ -128,15 +132,15 @@
 	</section>
 
 	<section class="side enquiry-card">
-		{#if data.enquiry}
+		{#if money.enquiry}
 			<h2 class="panel-title">New partnership enquiry</h2>
 			<span class="enquiry-card__text">
-				{data.enquiry.brand} · {data.enquiry.format}{data.enquiry.publishDate ? ` · wants to publish in ${monthName(data.enquiry.publishDate)}` : ""}
+				{money.enquiry.brand} · {money.enquiry.format}{money.enquiry.publishDate ? ` · wants to publish in ${monthName(money.enquiry.publishDate)}` : ""}
 			</span>
 			<div class="actions">
-				<a class="btn btn--sm enquiry-card__review" href="/sponsorships?deal={data.enquiry.id}">Review</a>
-				{#if data.enquiry.email}
-					<a class="btn btn--sm enquiry-card__ghost" href="/sponsorships?deal={data.enquiry.id}&reply=kit">Send media kit</a>
+				<a class="btn btn--sm enquiry-card__review" href="/sponsorships?deal={money.enquiry.id}">Review</a>
+				{#if money.enquiry.email}
+					<a class="btn btn--sm enquiry-card__ghost" href="/sponsorships?deal={money.enquiry.id}&reply=kit">Send media kit</a>
 				{/if}
 			</div>
 		{:else}
@@ -148,3 +152,4 @@
 		{/if}
 	</section>
 </div>
+{/if}

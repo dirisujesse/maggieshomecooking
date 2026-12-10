@@ -212,6 +212,23 @@ export function newUploadsAlert(result: { newVideos: number; newShorts: number; 
   };
 }
 
+/** An invitation to the studio dashboard. */
+export function teamInvite(input: { inviter: string; roleLabel: string; roleHelp: string; studioUrl: string; email: string }): Omit<Mail, "to"> {
+  const signIn = `${input.studioUrl}/login?email=${encodeURIComponent(input.email)}`;
+  const text = `${input.inviter} has invited you to the Maggie’s Home Cooking studio as ${/^[AEIOU]/i.test(input.roleLabel) ? "an" : "a"} ${input.roleLabel.toLowerCase()}.
+
+${input.roleLabel}s can use: ${input.roleHelp}
+
+To sign in, open ${signIn} and enter ${input.email}. We’ll email you a six-digit code each time; there’s no password to remember.`;
+  const html = layout(
+    paragraphs(`${input.inviter} has invited you to the Maggie’s Home Cooking studio as ${/^[AEIOU]/i.test(input.roleLabel) ? "an" : "a"} ${input.roleLabel.toLowerCase()}.`) +
+      `<p style="margin:0 0 14px;color:#6e5a4e">${escapeHtml(input.roleLabel)}s can use: ${escapeHtml(input.roleHelp)}</p>` +
+      button(signIn, "Sign in to the studio") +
+      `<p style="margin:14px 0 0;color:#6e5a4e">Sign in with ${escapeHtml(input.email)}. We’ll email you a six-digit code each time; there’s no password to remember.</p>`,
+  );
+  return { subject: `You’re invited to the Maggie’s Home Cooking studio`, text, html };
+}
+
 /** The sign-in code for the studio dashboard. */
 export function signInCode(code: string, minutes: number): Omit<Mail, "to"> {
   const text = `Your sign-in code for the Maggie’s Home Cooking studio is:

@@ -7,7 +7,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	const user = currentUser(locals);
 	const { youtubeQueue, needsRecipe, settings } = await sidebarCounts(env.DB);
 	return {
-		user: { email: user.email, name: nameFromEmail(user.email), isSuper: user.isSuper, totpEnabled: user.totpEnabled },
+		user: { email: user.email, name: nameFromEmail(user.email), isSuper: user.isSuper, role: user.role, totpEnabled: user.totpEnabled },
 		ownerName: settings.owner_name || "Maggie",
 		siteUrl: (env.SITE_URL ?? "").replace(/\/$/, ""),
 		mediaKitUrl: settings.media_kit_url || null,

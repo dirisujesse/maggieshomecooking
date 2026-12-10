@@ -49,7 +49,8 @@
 	<section class="panel panel--pad settings__group">
 		<h2 class="panel-title">Where you’re signed in</h2>
 		<p>
-			You stay signed in on this browser for 30 days after your last visit.
+			For safety, you’re signed out after {data.idleHours} hours away from the studio, and {data.maxDays} days after you sign in
+			{#if data.sessionEnds}(on this browser, by {data.sessionEnds} Lagos time){/if}.
 			{#if data.otherSessions > 0}
 				You’re also signed in on {data.otherSessions} other {data.otherSessions === 1 ? "browser" : "browsers"}.
 			{:else}

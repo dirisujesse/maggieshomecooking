@@ -3,10 +3,14 @@ import { upcomingFridays, type PostStatus } from "@maggies/core";
 import { countNeedsRecipe, getSettings, listCollections, listDeals, listOrders, orderStatsSince } from "@maggies/core/db";
 import { lagosDay, monthStartIso } from "#lib/server/parse.ts";
 import { queueActions, youtubeQueue } from "#lib/server/queue.ts";
+import { currentUser } from "#lib/server/user.ts";
+import { atLeast } from "#lib/roles.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
 	const db = env.DB;
+	// Orders and sponsorship money are for editors and admins.
+	const showMoney = atLeast(currentUser(locals).role, "editor");
 	const now = new Date();
 	const fridays = upcomingFridays(now, 2);
 	const horizon = new Date(now.getTime() + 30 * 86_400_000).toISOString();
@@ -69,15 +73,19 @@ export const load: PageServerLoad = async () => {
 			postsPublished: total,
 			customPublished: total - fromVideo,
 			videoPublished: fromVideo,
-			ordersThisMonth: monthOrders.count,
-			revenueThisMonthKobo: monthOrders.totalKobo,
-			openDeals: open.length,
-			pipelineKobo: open.reduce((sum, d) => sum + (d.valueKobo ?? 0), 0),
 		},
+		money: showMoney
+			? {
+					ordersThisMonth: monthOrders.count,
+					revenueThisMonthKobo: monthOrders.totalKobo,
+					openDeals: open.length,
+					pipelineKobo: open.reduce((sum, d) => sum + (d.valueKobo ?? 0), 0),
+					orders,
+					enquiry: deals.find((d) => d.stage === "enquiry") ?? null,
+				}
+			: null,
 		queue: queue.items,
 		comingUp,
-		orders,
-		enquiry: deals.find((d) => d.stage === "enquiry") ?? null,
 	};
 };
 

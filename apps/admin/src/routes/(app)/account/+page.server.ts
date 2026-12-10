@@ -1,10 +1,28 @@
 import { fail } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
 import { renderSVG } from "uqr";
-import { confirmTotp, countSessions, disableTotp, newTotpSecret, pendingTotpSecret, signOutEverywhere } from "#lib/server/auth.ts";
+import {
+	confirmTotp,
+	countSessions,
+	disableTotp,
+	IDLE_HOURS,
+	newTotpSecret,
+	pendingTotpSecret,
+	SESSION_MAX_DAYS,
+	signOutEverywhere,
+} from "#lib/server/auth.ts";
 import { otpauthUrl } from "#lib/server/totp.ts";
 import { currentUser } from "#lib/server/user.ts";
 import type { Actions, PageServerLoad } from "./$types";
+
+const lagosTime = new Intl.DateTimeFormat("en-GB", {
+	timeZone: "Africa/Lagos",
+	weekday: "short",
+	day: "numeric",
+	month: "short",
+	hour: "numeric",
+	minute: "2-digit",
+});
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = currentUser(locals);
@@ -21,6 +39,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 				}
 			: null,
 		otherSessions: Math.max(0, (await countSessions(env.DB, user.email)) - 1),
+		idleHours: IDLE_HOURS,
+		maxDays: SESSION_MAX_DAYS,
+		sessionEnds: locals.session ? lagosTime.format(locals.session.createdAt + SESSION_MAX_DAYS * 24 * 60 * 60 * 1000) : null,
 	};
 };
 

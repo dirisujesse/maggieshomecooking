@@ -1,7 +1,7 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
-import { completeTotp } from "#lib/server/auth.ts";
-import { clearSessionCookie, safeNext } from "#lib/server/signin.ts";
+import { completeTotp, cookieMaxAge, SESSION_COOKIE } from "#lib/server/auth.ts";
+import { clearSessionCookie, safeNext, setSessionCookie } from "#lib/server/signin.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -17,7 +17,12 @@ export const actions: Actions = {
 		const code = form.get("code");
 		const next = safeNext(form.get("next"));
 		const result = await completeTotp(env.DB, session, typeof code === "string" ? code : "");
-		if (result === "ok") redirect(303, next);
+		if (result === "ok") {
+			// The cookie was only good for the authenticator step; now it lasts as long as the session.
+			const token = cookies.get(SESSION_COOKIE);
+			if (token) setSessionCookie(cookies, token, cookieMaxAge(session.createdAt));
+			redirect(303, next);
+		}
 		if (result === "locked") {
 			clearSessionCookie(cookies);
 			redirect(303, "/login?reason=locked");

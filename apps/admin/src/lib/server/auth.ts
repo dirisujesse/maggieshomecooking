@@ -2,10 +2,18 @@
 // for people who have turned it on, a code from an authenticator app. Sessions live in D1; the
 // browser's cookie holds a random token and only the token's hash is stored.
 
+import { isRole, type Role } from "../roles.ts";
 import { newSecret, timingSafeEqual, verifyCode } from "./totp.ts";
 
 export const SESSION_COOKIE = "mh_session";
-export const SESSION_DAYS = 30;
+/** A session ends after this long without a visit to the studio. */
+export const IDLE_HOURS = 12;
+/** And this long after signing in, however busy it has been. */
+export const SESSION_MAX_DAYS = 7;
+const IDLE_MS = IDLE_HOURS * 60 * 60 * 1000;
+const MAX_MS = SESSION_MAX_DAYS * 24 * 60 * 60 * 1000;
+/** How often a visit is written down, so idle time is known to within a few minutes. */
+const SEEN_EVERY_MS = 5 * 60 * 1000;
 const PENDING_MINUTES = 10;
 export const CODE_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
@@ -70,6 +78,11 @@ function randomCode(): string {
 export interface AdminUser {
 	email: string;
 	isSuper: boolean;
+	/** Super users are always admins. */
+	role: Role;
+	/** Who invited them, when they were invited rather than signing in with a studio address. */
+	invitedBy: string | null;
+	invitedAt: string | null;
 	totpEnabled: boolean;
 	blocked: boolean;
 	createdAt: string | null;
@@ -84,6 +97,10 @@ type UserRow = {
 	blocked_at: string | null;
 	created_at: string;
 	last_sign_in_at: string | null;
+	// Missing until the roles migration has run.
+	role?: string | null;
+	invited_by?: string | null;
+	invited_at?: string | null;
 };
 
 const getUserRow = (db: D1Database, email: string) =>
@@ -92,6 +109,9 @@ const getUserRow = (db: D1Database, email: string) =>
 const toUser = (row: UserRow, config: AuthConfig): AdminUser => ({
 	email: row.email,
 	isSuper: config.superUsers.has(row.email),
+	role: config.superUsers.has(row.email) ? "admin" : isRole(row.role) ? row.role : "editor",
+	invitedBy: row.invited_by ?? null,
+	invitedAt: row.invited_at ?? null,
 	totpEnabled: Boolean(row.totp_enabled_at),
 	blocked: Boolean(row.blocked_at) && !config.superUsers.has(row.email),
 	createdAt: row.created_at,
@@ -104,10 +124,70 @@ export async function listUsers(db: D1Database, config: AuthConfig): Promise<Adm
 	const users = results.map((row) => toUser(row, config));
 	for (const email of config.superUsers) {
 		if (!users.some((u) => u.email === email)) {
-			users.push({ email, isSuper: true, totpEnabled: false, blocked: false, createdAt: null, lastSignInAt: null });
+			users.push({
+				email,
+				isSuper: true,
+				role: "admin",
+				invitedBy: null,
+				invitedAt: null,
+				totpEnabled: false,
+				blocked: false,
+				createdAt: null,
+				lastSignInAt: null,
+			});
 		}
 	}
 	return users.sort((a, b) => Number(b.isSuper) - Number(a.isSuper) || a.email.localeCompare(b.email));
+}
+
+/**
+ * Whether an address may ask for a sign-in code: super users, addresses on the studio's domain,
+ * and anyone an admin has invited, unless they have been blocked.
+ */
+export async function canSignIn(db: D1Database, config: AuthConfig, email: string): Promise<boolean> {
+	if (emailAllowed(email, config)) return true;
+	const row = await getUserRow(db, email);
+	return Boolean(row?.invited_at && !row.blocked_at);
+}
+
+export type InviteResult = { ok: true; isNew: boolean } | { ok: false; error: string };
+
+/**
+ * Lets someone sign in with the given role. Inviting someone again changes their role and
+ * lets them back in if they were blocked.
+ */
+export async function inviteUser(
+	db: D1Database,
+	config: AuthConfig,
+	input: { email: string; role: Role; invitedBy: string },
+): Promise<InviteResult> {
+	if (config.superUsers.has(input.email)) return { ok: false, error: "That’s a studio admin already." };
+	const existing = await getUserRow(db, input.email);
+	await db
+		.prepare(
+			`INSERT INTO admin_users (email, role, invited_by, invited_at) VALUES (?, ?, ?, ?)
+			 ON CONFLICT (email) DO UPDATE SET role = excluded.role, invited_by = excluded.invited_by,
+			   invited_at = excluded.invited_at, blocked_at = NULL`,
+		)
+		.bind(input.email, input.role, input.invitedBy, iso(Date.now()))
+		.run();
+	return { ok: true, isNew: !existing };
+}
+
+/** Changes what someone can open. Takes effect on their next click. */
+export async function setRole(db: D1Database, config: AuthConfig, email: string, role: Role): Promise<boolean> {
+	if (config.superUsers.has(email)) return false;
+	const result = await db.prepare("UPDATE admin_users SET role = ? WHERE email = ?").bind(role, email).run();
+	return result.meta.changes > 0;
+}
+
+/** Withdraws an invitation nobody has used yet. */
+export async function cancelInvite(db: D1Database, email: string): Promise<boolean> {
+	const result = await db
+		.prepare("DELETE FROM admin_users WHERE email = ? AND invited_at IS NOT NULL AND last_sign_in_at IS NULL")
+		.bind(email)
+		.run();
+	return result.meta.changes > 0;
 }
 
 /** Super users are named in the config, so they can't be blocked from here. */
@@ -197,10 +277,18 @@ export interface Session {
 	tokenHash: string;
 	email: string;
 	pendingTotp: boolean;
-	/** True when the expiry moved forward, so the cookie should be sent again. */
-	extended: boolean;
+	/** When the emailed code was accepted, in ms; the hard limit counts from here. */
+	createdAt: number;
 	user: AdminUser;
 }
+
+/** Seconds the browser should keep the cookie: until the session's hard limit. */
+export const cookieMaxAge = (createdAt: number, now = Date.now()) => Math.max(0, Math.floor((createdAt + MAX_MS - now) / 1000));
+
+/** When the session stops working if nobody uses it: the idle timeout, never past the hard limit. */
+const expiresAt = (createdAt: number, lastSeen: number) => Math.min(lastSeen + IDLE_MS, createdAt + MAX_MS);
+
+export type SessionLookup = { session: Session } | { session: null; reason: "missing" | "expired" | "revoked" };
 
 /**
  * Called once the emailed code is right. People with an authenticator app get a session that
@@ -216,13 +304,21 @@ export async function startSession(
 	const pendingTotp = Boolean(user?.totp_enabled_at);
 	const token = randomToken();
 	const now = Date.now();
-	const maxAge = pendingTotp ? PENDING_MINUTES * 60 : SESSION_DAYS * 24 * 60 * 60;
+	const maxAge = pendingTotp ? PENDING_MINUTES * 60 : cookieMaxAge(now, now);
 	const statements = [
 		db
 			.prepare(
 				"INSERT INTO admin_sessions (token_hash, email, pending_totp, user_agent, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 			)
-			.bind(await hashToken(token), email, pendingTotp ? 1 : 0, userAgent?.slice(0, 300) ?? null, iso(now), iso(now), iso(now + maxAge * 1000)),
+			.bind(
+					await hashToken(token),
+					email,
+					pendingTotp ? 1 : 0,
+					userAgent?.slice(0, 300) ?? null,
+					iso(now),
+					iso(now),
+					iso(pendingTotp ? now + maxAge * 1000 : expiresAt(now, now)),
+				),
 		db.prepare("DELETE FROM admin_sessions WHERE expires_at < ?").bind(iso(now)),
 	];
 	if (!pendingTotp) statements.push(db.prepare("UPDATE admin_users SET last_sign_in_at = ? WHERE email = ?").bind(iso(now), email));
@@ -230,34 +326,40 @@ export async function startSession(
 	return { token, pendingTotp, maxAge };
 }
 
-export async function getSession(db: D1Database, config: AuthConfig, token: string): Promise<Session | null> {
+/**
+ * Looks up the session behind a cookie. Signed-in sessions end after IDLE_HOURS without a
+ * visit, and SESSION_MAX_DAYS after signing in however busy they are.
+ */
+export async function getSession(db: D1Database, config: AuthConfig, token: string): Promise<SessionLookup> {
 	const tokenHash = await hashToken(token);
 	const row = await db
 		.prepare(
-			`SELECT s.pending_totp, s.last_seen_at, s.expires_at, u.*
+			`SELECT s.pending_totp, s.created_at AS session_created_at, s.last_seen_at, s.expires_at, u.*
 			 FROM admin_sessions s JOIN admin_users u ON u.email = s.email WHERE s.token_hash = ?`,
 		)
 		.bind(tokenHash)
-		.first<UserRow & { pending_totp: number; last_seen_at: string; expires_at: string }>();
-	if (!row) return null;
+		.first<UserRow & { pending_totp: number; session_created_at: string; last_seen_at: string; expires_at: string }>();
+	if (!row) return { session: null, reason: "missing" };
 	const now = Date.now();
 	const user = toUser(row, config);
-	// An address that left the domain list, or was blocked, loses its sessions.
-	if (Date.parse(row.expires_at) <= now || user.blocked || !emailAllowed(row.email, config)) {
-		await db.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(tokenHash).run();
-		return null;
-	}
 	const pendingTotp = row.pending_totp === 1;
-	// Signed-in sessions last 30 days from the last visit, checked at most once an hour.
-	let extended = false;
-	if (!pendingTotp && now - Date.parse(row.last_seen_at) > 60 * 60 * 1000) {
+	const createdAt = Date.parse(row.session_created_at);
+	const lastSeen = Date.parse(row.last_seen_at);
+	const expired =
+		Date.parse(row.expires_at) <= now || (!pendingTotp && (now - lastSeen >= IDLE_MS || now - createdAt >= MAX_MS));
+	// An address that left the domain list without an invitation, or was blocked, loses its sessions too.
+	const revoked = user.blocked || !(emailAllowed(row.email, config) || row.invited_at);
+	if (expired || revoked) {
+		await db.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(tokenHash).run();
+		return { session: null, reason: revoked ? "revoked" : "expired" };
+	}
+	if (!pendingTotp && now - lastSeen > SEEN_EVERY_MS) {
 		await db
 			.prepare("UPDATE admin_sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?")
-			.bind(iso(now), iso(now + SESSION_DAYS * 24 * 60 * 60 * 1000), tokenHash)
+			.bind(iso(now), iso(expiresAt(createdAt, now)), tokenHash)
 			.run();
-		extended = true;
 	}
-	return { tokenHash, email: row.email, pendingTotp, extended, user };
+	return { session: { tokenHash, email: row.email, pendingTotp, createdAt, user } };
 }
 
 export async function endSession(db: D1Database, tokenHash: string): Promise<void> {
@@ -295,12 +397,16 @@ export type TotpCheck = "ok" | "wrong" | "locked";
 
 /** The second sign-in step. Too many wrong codes end the half-made session. */
 export async function completeTotp(db: D1Database, session: Session, code: string): Promise<TotpCheck> {
+	// The hard limit runs from the emailed code, so the authenticator step doesn't add time.
 	if ((await acceptTotp(db, session.email, code)) != null) {
 		const now = Date.now();
 		await db.batch([
 			db
-				.prepare("UPDATE admin_sessions SET pending_totp = 0, attempts = 0, last_seen_at = ?, expires_at = ? WHERE token_hash = ?")
-				.bind(iso(now), iso(now + SESSION_DAYS * 24 * 60 * 60 * 1000), session.tokenHash),
+				.prepare(
+					`UPDATE admin_sessions SET pending_totp = 0, attempts = 0, last_seen_at = ?,
+					 expires_at = MIN(?, strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+${SESSION_MAX_DAYS} days')) WHERE token_hash = ?`,
+				)
+				.bind(iso(now), iso(now + IDLE_MS), session.tokenHash),
 			db.prepare("UPDATE admin_users SET last_sign_in_at = ? WHERE email = ?").bind(iso(now), session.email),
 		]);
 		return "ok";

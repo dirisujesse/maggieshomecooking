@@ -4,6 +4,7 @@
 	import { page } from "$app/state";
 	import Icon from "#lib/components/Icon.svelte";
 	import type { IconName } from "#lib/components/icons.ts";
+	import { canOpen, ROLE_LABEL } from "#lib/roles.ts";
 
 	let { data, children } = $props();
 
@@ -15,7 +16,7 @@
 		end?: boolean;
 	}
 
-	const sections: { label?: string; items: Item[] }[] = $derived([
+	const allSections: { label?: string; items: Item[] }[] = $derived([
 		{ items: [{ to: "/", label: "Overview", icon: "home", end: true }] },
 		{
 			label: "Content",
@@ -45,10 +46,16 @@
 			label: "You",
 			items: [
 				{ to: "/account", label: "Sign-in & security", icon: "lock" },
-				...(data.user.isSuper ? [{ to: "/team", label: "Team", icon: "users" } as Item] : []),
+				{ to: "/team", label: "Team", icon: "users" },
 			],
 		},
 	]);
+	// Only the parts of the studio this person's role can open.
+	const sections = $derived(
+		allSections
+			.map((s) => ({ ...s, items: s.items.filter((item) => canOpen(data.user.role, item.to)) }))
+			.filter((s) => s.items.length > 0),
+	);
 
 
 	const isActive = (item: Item) =>
@@ -79,7 +86,7 @@
 			<span class="avatar" aria-hidden="true">{data.user.name.charAt(0)}</span>
 			<span>
 				<strong>{data.user.name}</strong>
-				<small title={data.user.email}>{data.user.isSuper ? "Studio admin" : "Team"}</small>
+				<small title={data.user.email}>{data.user.isSuper ? "Studio admin" : ROLE_LABEL[data.user.role]}</small>
 			</span>
 			<form method="POST" action="/logout" class="sidebar__signout">
 				<button class="icon-btn" type="submit" title="Sign out" aria-label="Sign out"><Icon name="logout" /></button>

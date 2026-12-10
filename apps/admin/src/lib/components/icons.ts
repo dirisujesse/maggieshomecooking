@@ -26,6 +26,9 @@ export const PATHS = {
 	"down": `<path d="M12 5v14M6 13l6 6 6-6" />`,
 	"lock": `<rect x="5" y="11" width="14" height="10" rx="2" /> <path d="M8 11V8a4 4 0 0 1 8 0v3" />`,
 	"users": `<circle cx="9" cy="8" r="3.5" /> <path d="M2.5 20a6.5 6.5 0 0 1 13 0" /> <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />`,
+	"sparkle": `<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /> <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />`,
+	"film": `<rect x="3" y="4" width="18" height="16" rx="2" /> <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />`,
+	"play": `<path d="M8 5v14l11-7z" />`,
 	"logout": `<path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" /> <path d="M10 8l-4 4 4 4M6 12h10" />`,
 } as const;
 

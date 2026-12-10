@@ -4,7 +4,8 @@
 	let { data, form } = $props();
 
 	const step = $derived(form?.step ?? "email");
-	const email = $derived(form?.email ?? "");
+	// An invitation link fills in the address it was sent to.
+	const email = $derived(form?.email ?? data.invitedEmail ?? "");
 	const next = $derived(form?.next ?? data.next);
 	const expired = $derived(Boolean(form && "expired" in form && form.expired));
 </script>
@@ -44,7 +45,7 @@
 		</form>
 	{:else}
 		<p class="auth__lead">
-			We’ll email you a code{data.domain ? ` at your @${data.domain} address` : ""}. No password needed.
+			We’ll email you a code{data.domain ? ` at your @${data.domain} address, or the address you were invited with` : ""}. No password needed.
 		</p>
 		{#if data.notice && !form}<p class="notice">{data.notice}</p>{/if}
 		{#if form?.error}<p class="error-text" role="alert">{form.error}</p>{/if}

@@ -1,4 +1,5 @@
 import { error } from "@sveltejs/kit";
+import { atLeast, roleWithArticle, type Role } from "../roles.ts";
 import type { AdminUser } from "./auth.ts";
 
 /** The signed-in person. The hook sends everyone else to the sign-in page, so this only guards mistakes. */
@@ -7,10 +8,10 @@ export function currentUser(locals: App.Locals): AdminUser {
 	return locals.user;
 }
 
-/** Super users manage who can use the studio. */
-export function superUser(locals: App.Locals): AdminUser {
+/** The signed-in person, if their role is at least `role`. */
+export function requireRole(locals: App.Locals, role: Role): AdminUser {
 	const user = currentUser(locals);
-	if (!user.isSuper) error(403, "Only studio admins can do that.");
+	if (!atLeast(user.role, role)) error(403, `You need to be ${roleWithArticle(role)} to do that.`);
 	return user;
 }
 
