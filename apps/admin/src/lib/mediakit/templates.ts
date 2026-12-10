@@ -77,11 +77,11 @@ export interface Template {
 }
 
 export const GROUPS = {
+	art: "Thumbnails and channel art",
 	open: "Openers and titles",
 	chapters: "Chapters and tips",
 	overlays: "Overlays",
 	close: "Closing",
-	art: "Thumbnails and channel art",
 	grounds: "Backgrounds",
 } as const;
 export type Group = keyof typeof GROUPS;
@@ -740,7 +740,7 @@ const thumbnailPhoto: Template = {
 	formats: ["thumb"],
 	transparent: false,
 	seconds: 4,
-	needs: (kit) => (!kit.title ? "Add a title" : !kit.photoUrl ? "Pick a photo" : null),
+	needs: (kit) => (!kit.title ? "Add a title" : !kit.photoUrl ? "Add a photo under Thumbnail photo" : null),
 	draw(c) {
 		const { ctx, kit, photo } = c;
 		c.m.el(0, { x: 0, y: 0, w: 760, h: 720 }, () => {
@@ -914,7 +914,7 @@ export function assetsFor(kit: KitData, formats: Format[]): Asset[] {
 		const missing = t.needs?.(kit) ?? null;
 		const count = t.repeat ? Math.max(1, kit[t.repeat].length) : 1;
 		for (const format of t.formats) {
-			if (!formats.includes(format) && (format === "16x9" || format === "9x16")) continue;
+			if (!formats.includes(format)) continue;
 			for (let i = 0; i < count; i++) {
 				const named = t.repeat && !missing ? itemName(kit, t.repeat, i) : "";
 				const suffix = t.repeat && !missing ? `-${pad2(i + 1)}` : "";

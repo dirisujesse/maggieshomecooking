@@ -116,7 +116,7 @@
 
 	// ——— Settings ———
 
-	let formats = $state<Format[]>(["16x9", "9x16"]);
+	let formats = $state<Format[]>(["thumb", "16x9", "9x16", "banner"]);
 	let preset = $state<Preset>("rise");
 	let length = $state<"auto" | number>("auto");
 	let drift = $state(true);
@@ -326,8 +326,9 @@
 </PageHead>
 
 <section class="panel panel--pad kit-pick">
+	<div class="kit-pick__row">
 	<label class="label grow">
-		Video
+		Start from a video or Short
 		<select class="select" value={choice} onchange={(e) => choose(e.currentTarget.value)}>
 			<option value="" disabled>Choose a video or Short…</option>
 			{#if videos.length}
@@ -341,13 +342,19 @@
 				</optgroup>
 			{/if}
 			{#if data.loose.length}
-				<optgroup label="Kits for videos not on YouTube yet">
+				<optgroup label="Kits made from scratch">
 					{#each data.loose as k (k.id)}<option value="kit:{k.id}">{k.name}</option>{/each}
 				</optgroup>
 			{/if}
-			<option value="new">New kit for a video not on YouTube yet</option>
+			<option value="new">Blank kit, from scratch</option>
 		</select>
 	</label>
+	<span class="kit-pick__or muted">or</span>
+	<button type="button" class="btn btn--md" class:btn--primary={!open} onclick={() => choose("new")}>
+		<Icon name="plus" size={16} />
+		Start from scratch
+	</button>
+	</div>
 	{#if open}
 		<p class="hint">
 			{#if open.saved && open.updatedAt}
@@ -355,7 +362,7 @@
 			{:else if open.youtubeId}
 				A first draft from the video and its post. Check it, then save.
 			{:else}
-				Plan the graphics before the video is uploaded. Once it’s on YouTube, copy the words across to its kit.
+				A blank kit: type the words for any video, even one that isn’t filmed yet. Save it to come back to it.
 			{/if}
 			{#if dirty}<strong class="kit-unsaved">Unsaved changes.</strong>{/if}
 		</p>
@@ -365,10 +372,14 @@
 {#if !open}
 	<section class="panel panel--pad kit-empty">
 		<Icon name="sparkle" size={36} />
-		<h2 class="panel-title">Pick a video to start</h2>
+		<h2 class="panel-title">Make a media kit</h2>
 		<p class="muted">
-			The kit fills itself in from the video’s chapters and its post’s recipe: title, sections, ingredients and times. Change any of the words and every card, overlay and thumbnail updates.
+			Pick a video above and the kit fills itself in from its chapters and its post’s recipe: title, sections, ingredients and times. Or start from scratch and type the words yourself. Change any of them and every thumbnail, card and overlay updates.
 		</p>
+		<button type="button" class="btn btn--primary btn--md" onclick={() => choose("new")}>
+			<Icon name="plus" size={16} />
+			Start from scratch
+		</button>
 	</section>
 {:else}
 	<div class="kit-layout">
@@ -463,8 +474,10 @@
 			<section class="panel panel--pad kit-settings" aria-label="Formats and motion">
 				<div class="kit-settings__row">
 					<span class="label">Formats</span>
+					<label class="check check--sm"><input type="checkbox" checked={formats.includes("thumb")} onchange={() => toggleFormat("thumb")} /> Thumbnail 1280×720</label>
 					<label class="check check--sm"><input type="checkbox" checked={formats.includes("16x9")} onchange={() => toggleFormat("16x9")} /> Video 16:9</label>
 					<label class="check check--sm"><input type="checkbox" checked={formats.includes("9x16")} onchange={() => toggleFormat("9x16")} /> Shorts 9:16</label>
+					<label class="check check--sm"><input type="checkbox" checked={formats.includes("banner")} onchange={() => toggleFormat("banner")} /> Channel banner</label>
 				</div>
 				<div class="kit-settings__row">
 					<label class="label">
@@ -512,6 +525,12 @@
 				</div>
 			</section>
 
+			<nav class="kit-jump" aria-label="Jump to">
+				{#each groups as g (g.id)}
+					<a class="btn btn--sm" href="#kit-{g.id}">{g.name} <span class="muted">{g.items.length}</span></a>
+				{/each}
+			</nav>
+
 			{#each groups as g (g.id)}
 				<section class="kit-group" aria-labelledby="kit-{g.id}">
 					<h2 class="panel-title" id="kit-{g.id}">{g.name}</h2>
@@ -543,6 +562,35 @@
 		flex-direction: column;
 		gap: 8px;
 		margin-bottom: 20px;
+	}
+	.kit-pick__row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px;
+	}
+	.kit-pick__row .label {
+		flex: 1 1 360px;
+	}
+	.kit-pick__or {
+		padding-bottom: 11px;
+		font-size: 13px;
+	}
+	.kit-jump {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		padding: 10px 0;
+		background: var(--mh-admin-ground);
+	}
+	.kit-jump .muted {
+		font-weight: 600;
+	}
+	.kit-group {
+		scroll-margin-top: 64px;
 	}
 	.kit-pick .hint {
 		margin: 0;
