@@ -84,6 +84,14 @@ export interface PostWithMedia extends Post {
   collection: Collection | null;
   /** Views combined across the video and its Shorts. */
   viewCount: number;
+  /** Visitors' star ratings; null until someone rates the post. */
+  rating: RatingSummary | null;
+}
+
+export interface RatingSummary {
+  /** Mean of the stars given, 1 to 5. */
+  average: number;
+  count: number;
 }
 
 export type ProductCategory = "wear" | "kitchen" | "pantry";

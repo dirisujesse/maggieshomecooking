@@ -6,7 +6,7 @@ import type { Actions, PageServerLoad } from "./$types";
 
 const VIEWS: AdminPostView[] = ["all", "youtube", "custom", "needs_recipe", "scheduled"];
 const STATUSES: PostStatus[] = ["published", "scheduled", "draft"];
-const SORTS = ["date", "title", "collection", "status", "views"];
+const SORTS = ["date", "title", "collection", "status", "views", "rating"];
 const PER_PAGE = 20;
 
 export const load: PageServerLoad = async ({ url }) => {

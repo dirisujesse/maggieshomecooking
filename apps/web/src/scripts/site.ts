@@ -169,6 +169,61 @@ function initRecipeActions() {
   }
 }
 
+/* ---------- recipe ratings ---------- */
+
+interface RatingResponse {
+  message?: string;
+  error?: string;
+  stars?: number;
+  rating?: { average: number; count: number };
+}
+
+function initRating() {
+  const form = document.querySelector<HTMLFormElement>("form[data-rate-form]");
+  if (!form) return;
+  const buttons = [...form.querySelectorAll<HTMLButtonElement>("button[name=stars]")];
+  const summary = form.querySelector<HTMLElement>("[data-rate-summary]");
+  const average = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const count = (n: number) => `${n} ${n === 1 ? "rating" : "ratings"}`;
+
+  form.addEventListener("submit", async (event) => {
+    const button = event.submitter;
+    if (!(button instanceof HTMLButtonElement) || !buttons.includes(button)) return;
+    event.preventDefault();
+    // Read the form before disabling the stars: a disabled button isn't sent.
+    const body = new FormData(form, button);
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body,
+        headers: { accept: "application/json" },
+      });
+      const data = (await response.json().catch(() => ({}))) as RatingResponse;
+      if (!response.ok || !data.stars) throw new Error(data.error ?? "Sorry, that rating didn’t go through. Please try again.");
+      const stars = data.stars;
+      buttons.forEach((b) => {
+        const n = Number(b.value);
+        b.classList.toggle("is-on", n <= stars);
+        b.setAttribute("aria-pressed", String(n === stars));
+      });
+      if (data.rating) {
+        const { average: avg, count: n } = data.rating;
+        if (summary) summary.textContent = `${average(avg)} out of 5 from ${count(n)}`;
+        const meta = document.querySelector<HTMLElement>("[data-rate-meta]");
+        meta?.querySelector<HTMLElement>("[data-stars]")?.style.setProperty("--fill", `${avg * 20}%`);
+        const metaText = meta?.querySelector<HTMLElement>("[data-rate-meta-text]");
+        if (metaText) metaText.textContent = `${average(avg)} (${count(n)})`;
+      }
+      setStatus(form, `Thanks! You gave this ${stars} ${stars === 1 ? "star" : "stars"}.`, "ok");
+    } catch (error) {
+      setStatus(form, error instanceof Error ? error.message : "Something went wrong.", "error");
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  });
+}
+
 /* ---------- shop ---------- */
 
 function initProductForms() {
@@ -214,4 +269,5 @@ updateBasketCount();
 initApiForms();
 initVideo();
 initRecipeActions();
+initRating();
 initProductForms();

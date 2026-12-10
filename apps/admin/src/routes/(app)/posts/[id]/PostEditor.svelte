@@ -315,6 +315,26 @@
 			{/if}
 		</section>
 
+		{#if post?.rating}
+			<section class="panel panel--side">
+				<h2 class="panel-title panel-title--sm">Visitor ratings</h2>
+				<p>
+					<strong>{post.rating.average.toFixed(1)}</strong> out of 5 from {post.rating.count}
+					{post.rating.count === 1 ? "rating" : "ratings"}
+				</p>
+				<p class="hint">Google can show these stars next to the recipe in search results.</p>
+				<button
+					type="button"
+					class="btn btn--link btn--danger"
+					onclick={() => {
+						if (confirm("Clear every rating on this post? Use this to remove fake or spam ratings.")) act("clearRatings");
+					}}
+				>
+					Clear ratings
+				</button>
+			</section>
+		{/if}
+
 		<section class="panel panel--side">
 			<h2 class="panel-title panel-title--sm">Shorts in this post</h2>
 			{#if post?.shorts.length}

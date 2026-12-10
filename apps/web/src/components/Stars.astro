@@ -1,0 +1,54 @@
+---
+/**
+ * A row of five stars filled to an average, e.g. 4.5 shows four and a half.
+ * Decorative: callers give the number in text next to it.
+ */
+interface Props {
+  average: number;
+  size?: number;
+}
+const { average, size = 16 } = Astro.props;
+const fill = `${Math.max(0, Math.min(5, average)) * 20}%`;
+const path =
+  "M12 2.8l2.83 5.73 6.32.92-4.58 4.46 1.08 6.3L12 17.24l-5.65 2.97 1.08-6.3-4.58-4.46 6.32-.92L12 2.8z";
+---
+
+<span class="stars" style={`--size: ${size}px; --fill: ${fill}`} aria-hidden="true" data-stars>
+  <span class="stars__row stars__row--empty">
+    {[0, 1, 2, 3, 4].map(() => <svg viewBox="0 0 24 24"><path d={path} /></svg>)}
+  </span>
+  <span class="stars__row stars__row--full">
+    {[0, 1, 2, 3, 4].map(() => <svg viewBox="0 0 24 24"><path d={path} /></svg>)}
+  </span>
+</span>
+
+<style>
+  .stars {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    flex: none;
+  }
+  .stars__row {
+    display: inline-flex;
+    gap: 1px;
+    white-space: nowrap;
+  }
+  .stars__row svg {
+    width: var(--size);
+    height: var(--size);
+  }
+  .stars__row--empty svg {
+    fill: var(--mh-line);
+  }
+  .stars__row--full {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--fill);
+    overflow: hidden;
+  }
+  .stars__row--full svg {
+    fill: var(--mh-pepper);
+    flex: none;
+  }
+</style>

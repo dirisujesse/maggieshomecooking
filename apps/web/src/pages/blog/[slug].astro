@@ -6,24 +6,29 @@ import RecipeCard from "../../components/RecipeCard.astro";
 import ShortCard from "../../components/ShortCard.astro";
 import NewsletterForm from "../../components/NewsletterForm.astro";
 import Icon from "../../components/Icon.astro";
+import RateRecipe from "../../components/RateRecipe.astro";
+import Stars from "../../components/Stars.astro";
 import type { Product } from "@maggies/core";
 import { formatDate, formatTimestamp, minutesLabel } from "@maggies/core";
-import { getLivePostBySlug, getProductBySlug, listLivePosts } from "@maggies/core/db";
+import { getLivePostBySlug, getProductBySlug, getVoterStars, listLivePosts } from "@maggies/core/db";
 import { db, siteSettings } from "../../lib/db";
 import { hasRecipe, postImage } from "../../lib/posts";
 import { productSlugs, renderBody } from "../../lib/body";
+import { VOTER_COOKIE, formatStars, ratingCountLabel, readVoter } from "../../lib/ratings";
 
 const DB = db();
 const post = await getLivePostBySlug(DB, Astro.params.slug ?? "");
 if (!post) return Astro.rewrite("/404");
 
 const slugs = productSlugs(post.bodyHtml);
-const [settings, sameCollection, products] = await Promise.all([
+const voter = readVoter(Astro.cookies.get(VOTER_COOKIE)?.value);
+const [settings, sameCollection, products, myStars] = await Promise.all([
   siteSettings(),
   post.collectionSlug
     ? listLivePosts(DB, { collection: post.collectionSlug, excludeId: post.id, limit: 2 })
     : Promise.resolve({ posts: [], total: 0 }),
   Promise.all(slugs.map((slug) => getProductBySlug(DB, slug))),
+  voter ? getVoterStars(DB, post.id, voter) : Promise.resolve(null),
 ]);
 const related =
   sameCollection.posts.length >= 2
@@ -37,6 +42,16 @@ const related =
 
 const video = post.video;
 const recipe = hasRecipe(post) ? post.recipe : null;
+const rating = post.rating;
+// Set when the rating form was posted without JavaScript and sent back here.
+const rated = Astro.url.searchParams.get("rated");
+const ratedStars = Number(rated);
+const rateNotice =
+  rated === "error"
+    ? { tone: "error" as const, text: "Sorry, that rating didn’t go through. Please try again." }
+    : ratedStars >= 1 && ratedStars <= 5
+      ? { tone: "ok" as const, text: "Thanks for rating this recipe!" }
+      : null;
 const image = postImage(post);
 const body = renderBody(post.bodyHtml, {
   chapters: video?.chapters ?? [],
@@ -68,6 +83,15 @@ const jsonLd = recipe
       recipeYield: recipe.serves ? String(recipe.serves) : undefined,
       recipeIngredient: recipe.ingredients.map(ingredientLine),
       recipeInstructions: recipe.steps.map((s) => ({ "@type": "HowToStep", text: s.text })),
+      aggregateRating: rating
+        ? {
+            "@type": "AggregateRating",
+            ratingValue: rating.average,
+            ratingCount: rating.count,
+            bestRating: 5,
+            worstRating: 1,
+          }
+        : undefined,
       video: video
         ? {
             "@type": "VideoObject",
@@ -120,6 +144,16 @@ const jsonLd = recipe
             <Icon name="play" size={12} />
             {video ? "From the video" : "From the Shorts"}
           </span>
+        )
+      }
+      {
+        recipe && rating && (
+          <a class="meta__rating" href="#rate" data-rate-meta>
+            <Stars average={rating.average} size={15} />
+            <span data-rate-meta-text>
+              {formatStars(rating.average)} ({ratingCountLabel(rating.count)})
+            </span>
+          </a>
         )
       }
       {post.sponsored && <span class="chip">{post.sponsorName ? `In partnership with ${post.sponsorName}` : "Sponsored"}</span>}
@@ -215,6 +249,7 @@ const jsonLd = recipe
               )}
             </div>
           )}
+          <RateRecipe slug={post.slug} rating={rating} mine={myStars} notice={rateNotice} />
         </aside>
       )
     }
@@ -324,6 +359,17 @@ const jsonLd = recipe
     justify-content: center;
     font-weight: 800;
     font-size: 13px;
+  }
+  .meta__rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: inherit;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .meta__rating:hover span {
+    text-decoration: underline;
   }
   .meta__chip {
     font-size: 14px;

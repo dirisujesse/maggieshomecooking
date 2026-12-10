@@ -126,7 +126,7 @@
 		</p>
 	{:else}
 		<div class="table-wrap">
-			<table class="ad-t" style="min-width: 820px">
+			<table class="ad-t" style="min-width: 900px">
 				<thead>
 					<tr>
 						<SortTh key="title" sort={data.sort} href={sortHref} style="width: 40%">Post</SortTh>
@@ -134,6 +134,7 @@
 						<SortTh key="collection" sort={data.sort} href={sortHref}>Collection</SortTh>
 						<SortTh key="status" sort={data.sort} href={sortHref}>Status</SortTh>
 						<SortTh key="date" sort={data.sort} href={sortHref} descFirst>Date</SortTh>
+						<SortTh key="rating" sort={data.sort} href={sortHref} descFirst class="right">Rating</SortTh>
 						<SortTh key="views" sort={data.sort} href={sortHref} descFirst class="right">Views</SortTh>
 					</tr>
 				</thead>
@@ -157,6 +158,13 @@
 							</td>
 							<td><Chip {...postStatus(post)} /></td>
 							<td class="num">{formatShortDate(post.publishAt ?? post.createdAt)}</td>
+							<td class="num right">
+								{#if post.rating}
+									<span title="{post.rating.count} {post.rating.count === 1 ? 'rating' : 'ratings'}">
+										★ {post.rating.average.toFixed(1)} <span class="muted">({post.rating.count})</span>
+									</span>
+								{:else}<span class="muted">—</span>{/if}
+							</td>
 							<td class="num right">{post.viewCount ? formatCount(post.viewCount) : "—"}</td>
 						</tr>
 					{/each}

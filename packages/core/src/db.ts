@@ -13,6 +13,7 @@ import type {
   Product,
   ProductCategory,
   ProductStatus,
+  RatingSummary,
   Recipe,
   Settings,
   Supporter,
@@ -190,10 +191,15 @@ async function attachMedia(db: D1Database, posts: Post[]): Promise<PostWithMedia
   if (!posts.length) return [];
   const ids = posts.map((p) => p.id);
   const placeholders = ids.map(() => "?").join(",");
-  const [{ results: videoRows }, collections] = await Promise.all([
+  const [{ results: videoRows }, collections, { results: ratingRows }] = await Promise.all([
     db.prepare(`SELECT * FROM videos WHERE post_id IN (${placeholders}) ORDER BY published_at`).bind(...ids).all<Row>(),
     listCollections(db),
+    db
+      .prepare(`SELECT post_id, COUNT(*) AS n, AVG(stars) AS average FROM ratings WHERE post_id IN (${placeholders}) GROUP BY post_id`)
+      .bind(...ids)
+      .all<Row>(),
   ]);
+  const ratings = new Map(ratingRows.map((r) => [String(r.post_id), toRating(r)]));
   const videos = videoRows.map(toVideo);
   const bySlug = new Map(collections.map((c) => [c.slug, c]));
   return posts.map((post) => {
@@ -206,8 +212,80 @@ async function attachMedia(db: D1Database, posts: Post[]): Promise<PostWithMedia
       shorts,
       collection: post.collectionSlug ? (bySlug.get(post.collectionSlug) ?? null) : null,
       viewCount: mine.reduce((sum, v) => sum + v.viewCount, 0),
+      rating: ratings.get(post.id) ?? null,
     };
   });
+}
+
+const toRating = (r: Row): RatingSummary | null =>
+  Number(r.n) > 0 ? { average: Math.round(Number(r.average) * 10) / 10, count: Number(r.n) } : null;
+
+/** Most new ratings one connection may leave on one post in a day. */
+export const RATINGS_PER_CONNECTION_PER_DAY = 5;
+
+export type RateResult = { ok: true; rating: RatingSummary } | { ok: false; reason: "not_found" | "too_many" };
+
+/**
+ * Records a visitor's stars for a live post. A visitor who rates again
+ * changes their earlier rating. New voters from one connection are capped
+ * per post per day, so one person can't flood a recipe with ratings.
+ */
+export async function ratePost(
+  db: D1Database,
+  input: { slug: string; voter: string; stars: number; ipKey: string | null },
+): Promise<RateResult> {
+  const stars = Math.round(input.stars);
+  if (!(stars >= 1 && stars <= 5)) throw new Error("Stars must be between 1 and 5.");
+  const post = await db
+    .prepare(`SELECT p.id FROM posts p WHERE p.slug = ? AND ${LIVE_POST_SQL}`)
+    .bind(input.slug)
+    .first<{ id: string }>();
+  if (!post) return { ok: false, reason: "not_found" };
+
+  const existing = await db
+    .prepare("SELECT 1 FROM ratings WHERE post_id = ? AND voter = ?")
+    .bind(post.id, input.voter)
+    .first();
+  if (existing) {
+    await db
+      .prepare("UPDATE ratings SET stars = ?, updated_at = ? WHERE post_id = ? AND voter = ?")
+      .bind(stars, nowIso(), post.id, input.voter)
+      .run();
+  } else {
+    if (input.ipKey) {
+      const same = await db
+        .prepare("SELECT COUNT(*) AS n FROM ratings WHERE ip_key = ?")
+        .bind(input.ipKey)
+        .first<{ n: number }>();
+      if ((same?.n ?? 0) >= RATINGS_PER_CONNECTION_PER_DAY) return { ok: false, reason: "too_many" };
+    }
+    const now = nowIso();
+    await db
+      .prepare(
+        "INSERT INTO ratings (post_id, voter, stars, ip_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (post_id, voter) DO UPDATE SET stars = excluded.stars, updated_at = excluded.updated_at",
+      )
+      .bind(post.id, input.voter, stars, input.ipKey, now, now)
+      .run();
+  }
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n, AVG(stars) AS average FROM ratings WHERE post_id = ?")
+    .bind(post.id)
+    .first<Row>();
+  return { ok: true, rating: (row && toRating(row)) ?? { average: stars, count: 1 } };
+}
+
+/** The stars this visitor gave the post, if they have rated it. */
+export async function getVoterStars(db: D1Database, postId: string, voter: string): Promise<number | null> {
+  const row = await db
+    .prepare("SELECT stars FROM ratings WHERE post_id = ? AND voter = ?")
+    .bind(postId, voter)
+    .first<{ stars: number }>();
+  return row ? Number(row.stars) : null;
+}
+
+/** Removes every rating on a post, for the admin to clear spam. */
+export async function clearRatings(db: D1Database, postId: string): Promise<void> {
+  await db.prepare("DELETE FROM ratings WHERE post_id = ?").bind(postId).run();
 }
 
 export interface PublicPostQuery {
@@ -322,7 +400,7 @@ const HAS_VIDEO_SQL = "EXISTS (SELECT 1 FROM videos v WHERE v.post_id = p.id)";
 const NEEDS_RECIPE_SQL = `(${HAS_VIDEO_SQL} AND (p.recipe IS NULL OR p.recipe = ''))`;
 
 /** A column the admin post list sorts by; a leading "-" sorts it in descending order. */
-export type AdminPostSort = `${"" | "-"}${"date" | "title" | "collection" | "status" | "views"}`;
+export type AdminPostSort = `${"" | "-"}${"date" | "title" | "collection" | "status" | "views" | "rating"}`;
 
 const ADMIN_POST_ORDER: Record<string, string> = {
   date: "COALESCE(p.publish_at, p.created_at)",
@@ -330,6 +408,7 @@ const ADMIN_POST_ORDER: Record<string, string> = {
   collection: "(SELECT c.name FROM collections c WHERE c.slug = p.collection_slug) COLLATE NOCASE",
   status: "CASE p.status WHEN 'published' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END",
   views: "(SELECT COALESCE(SUM(v.view_count), 0) FROM videos v WHERE v.post_id = p.id)",
+  rating: "(SELECT COALESCE(AVG(r.stars), 0) FROM ratings r WHERE r.post_id = p.id)",
 };
 
 /** Turns a sort like "-views" into a safe ORDER BY clause, falling back to newest first. */

@@ -1,6 +1,6 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
-import { createPost, deletePost, detachVideo, getPostById, listAttachableShorts, listCollections, listProducts, updatePost } from "@maggies/core/db";
+import { clearRatings, createPost, deletePost, detachVideo, getPostById, listAttachableShorts, listCollections, listProducts, updatePost } from "@maggies/core/db";
 import { syncYouTube } from "@maggies/core/youtube";
 import { parsePostInput, payload, str } from "#lib/server/parse.ts";
 import { attachToPost } from "#lib/server/queue.ts";
@@ -49,6 +49,11 @@ export const actions: Actions = {
 		if (!youtubeId) return fail(400, { error: "Choose a video." });
 		await detachVideo(env.DB, params.id, youtubeId);
 		return { message: body.kind === "short" ? "Short removed from the post." : "Video unlinked." };
+	},
+
+	clearRatings: async ({ params }) => {
+		await clearRatings(env.DB, params.id);
+		return { message: "Ratings cleared." };
 	},
 
 	resync: async () => {
