@@ -90,8 +90,11 @@ export function drawAsset(canvas: HTMLCanvasElement | OffscreenCanvas, asset: As
 
 export const sizeOf = (asset: Asset) => FORMATS[asset.format];
 
-/** Thumbnails are JPEG, as YouTube caps them at 2 MB; everything else is PNG. */
-export const stillType = (asset: Asset) => (asset.format === "thumb" ? "image/jpeg" : "image/png");
+/** Every still is a PNG, so nothing is lost to compression. */
+export const stillType = (_asset: Asset) => "image/png";
+
+/** YouTube refuses thumbnails over 2 MB. */
+export const YOUTUBE_THUMB_BYTES = 2 * 1024 * 1024;
 
 export async function renderStill(asset: Asset, o: Omit<DrawOptions, "t">): Promise<Blob> {
 	const { w, h } = sizeOf(asset);
@@ -101,7 +104,7 @@ export async function renderStill(asset: Asset, o: Omit<DrawOptions, "t">): Prom
 	drawAsset(canvas, asset, { ...o, t: null });
 	const type = stillType(asset);
 	return new Promise((resolve, reject) =>
-		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t make the picture."))), type, type === "image/jpeg" ? 0.92 : undefined),
+		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t make the picture."))), type),
 	);
 }
 

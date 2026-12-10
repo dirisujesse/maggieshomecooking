@@ -114,7 +114,7 @@
 		</button>
 		<button type="button" class="btn btn--sm" onclick={() => onstill(asset, false)} disabled={!!asset.missing} title="Download the picture">
 			<Icon name="download" size={14} />
-			{asset.format === "thumb" ? "JPG" : "PNG"}
+			PNG
 		</button>
 		<button
 			type="button"

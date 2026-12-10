@@ -16,6 +16,7 @@
 		loadFonts,
 		loadPhoto,
 		renderStill,
+		YOUTUBE_THUMB_BYTES,
 		renderVideo,
 		VIDEO_KINDS,
 		videoKindFor,
@@ -224,8 +225,14 @@
 	async function still(a: Asset, toLibrary: boolean) {
 		try {
 			const blob = await stillOf(a);
-			if (!toLibrary) return download(blob, fileName(a, blob.type));
-			if (await saveToLibrary(a, blob, "Still")) notify("Saved to the media library.");
+			const tooBig = a.format === "thumb" && blob.size > YOUTUBE_THUMB_BYTES;
+			const warning = `This PNG is ${(blob.size / 1024 / 1024).toFixed(1)} MB, and YouTube takes thumbnails up to 2 MB. A smaller or simpler photo brings it down.`;
+			if (!toLibrary) {
+				download(blob, fileName(a, blob.type));
+				if (tooBig) notify(warning, "error");
+				return;
+			}
+			if (await saveToLibrary(a, blob, "Still")) notify(tooBig ? `Saved to the media library. ${warning}` : "Saved to the media library.", tooBig ? "error" : undefined);
 		} catch (e) {
 			notify((e as Error).message || "Couldn’t make the picture.", "error");
 		}

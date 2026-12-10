@@ -765,15 +765,12 @@ const thumbnailFull: Template = {
 		shade.addColorStop(1, "rgba(30, 12, 8, 0)");
 		ctx.fillStyle = shade;
 		ctx.fillRect(0, 0, 1280, 720);
-		c.m.el(1, { x: 40, y: 36, w: 76, h: 76 }, () => {
+		// The white lock-up from the cards' corner, with a soft shadow so it reads on any photo.
+		c.m.el(1, { x: 40, y: 40, w: logoRowWidth(44), h: 44 }, () => {
 			ctx.save();
-			shadow(ctx, 6, 14, 0.3);
-			ctx.beginPath();
-			ctx.arc(78, 74, 38, 0, Math.PI * 2);
-			ctx.fillStyle = RED;
-			ctx.fill();
+			shadow(ctx, 2, 10, 0.45);
+			logoRow(ctx, 40, 40, 44);
 			ctx.restore();
-			badge(ctx, 41, 37, 74);
 		});
 		// Kept small on purpose: at most about 450 px wide and two lines, so the food stays the picture.
 		const pad = 24;

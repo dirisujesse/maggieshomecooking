@@ -240,5 +240,7 @@ export function cover(ctx: Ctx, img: CanvasImageSource & { width: number; height
 	const scale = Math.max(w / iw, h / ih);
 	const sw = w / scale;
 	const sh = h / scale;
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = "high";
 	ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
 }
