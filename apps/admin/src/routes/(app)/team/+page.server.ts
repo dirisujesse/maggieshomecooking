@@ -20,7 +20,7 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals }) => {
 	const me = requireRole(locals, "admin");
 	const config = authConfig(env);
-	return { me: me.email, domain: config.domain, users: await listUsers(env.DB, config) };
+	return { me: me.email, users: await listUsers(env.DB, config) };
 };
 
 const field = (form: FormData, name: string) => {

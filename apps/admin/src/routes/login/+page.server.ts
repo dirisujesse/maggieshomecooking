@@ -8,9 +8,7 @@ import { safeNext, setSessionCookie } from "#lib/server/signin.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url }) => {
-	const config = authConfig(env);
 	return {
-		domain: config.domain,
 		next: safeNext(url.searchParams.get("next")),
 		invitedEmail: normalizeEmail(url.searchParams.get("email") ?? "").slice(0, 200) || null,
 		notice:
@@ -37,9 +35,7 @@ export const actions: Actions = {
 		const next = safeNext(field(form, "next"));
 		const config = authConfig(env);
 		if (!(await canSignIn(env.DB, config, email))) {
-			const error = config.domain
-				? `Use your @${config.domain} email address, or the address your invitation was sent to.`
-				: "Sign-in isn’t set up yet: the studio’s email domain is missing from its settings.";
+			const error = "The studio is by invitation only. Use the address your invitation was sent to, or ask a studio admin to invite you.";
 			return fail(400, { step: "email", email, next, error });
 		}
 

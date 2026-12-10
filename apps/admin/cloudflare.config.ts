@@ -18,9 +18,9 @@ export default defineConfig((ctx) => {
         ADMIN_URL: bindings.text(dev ? "http://localhost:5174" : "https://admin.maggieshomecooking.com"),
         // The address emails come from. Its domain must be set up for Cloudflare Email sending.
         EMAIL_FROM: bindings.text("Maggie’s Home Cooking <hello@maggieshomecooking.com>"),
-        // Sign-in: anyone with an email on this domain gets a code by email.
-        ALLOWED_EMAIL_DOMAIN: bindings.text("maggieshomecooking.com"),
-        // Studio admins, who can block people and reset their authenticator app. Comma-separated.
+        // Studio admins, who can invite people, block them and reset their authenticator app.
+        // Sign-in is by invitation: only these addresses and the people they invite can sign in.
+        // Comma-separated.
         SUPER_USERS: bindings.text("magdalene@maggieshomecooking.com,jesse@maggieshomecooking.com"),
         // The YouTube channel whose videos become posts. Public, so not a secret.
         YOUTUBE_CHANNEL_ID: bindings.text("UCQk085C6AqIxqtP9sUAGqfQ"),

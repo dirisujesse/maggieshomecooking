@@ -88,12 +88,12 @@ Every three hours the website checks YouTube for new uploads. New long videos be
 
 The dashboard has its own sign-in. There are no passwords:
 
-1. Enter your email address. Anyone with an `@maggieshomecooking.com` address can sign in, and so can people invited from the **Team** page, whatever their address. The dashboard emails a six-digit code, which works once, for ten minutes.
+1. Enter your email address. Sign-in is **by invitation only**: the studio admins can sign in, and so can people they invite from the **Team** page. Having an `@maggieshomecooking.com` address isn’t enough on its own. The dashboard emails a six-digit code, which works once, for ten minutes.
 2. People who have turned on an **authenticator app** (Sign-in & security page) also enter the code from the app. It’s optional, and recommended.
 
 A session ends after **12 hours without using the dashboard**, and always **7 days after signing in**, whichever comes first; then you sign in again. Codes, sessions and authenticator settings are kept in the database; only hashes of codes and session tokens are stored.
 
-Everyone has a **role**: *creators* can write posts, sync YouTube and use the media library and media kit; *editors* can also run collections, the shop, sponsorships, supporters and the newsletter; *admins* can also manage the team and settings. **Studio admins** are `magdalene@maggieshomecooking.com` and `jesse@maggieshomecooking.com`. Admins see the **Team** page, where they invite people with a role, change roles, block someone, sign them out everywhere, or reset their authenticator app when they lose their phone. Admins can’t be blocked from there. To change the domain or the admins, edit `ALLOWED_EMAIL_DOMAIN` and `SUPER_USERS` in `apps/admin/cloudflare.config.ts` and push.
+Everyone has a **role**: *creators* can write posts, sync YouTube and use the media library and media kit; *editors* can also run collections, the shop, sponsorships, supporters and the newsletter; *admins* can also manage the team and settings. **Studio admins** are `magdalene@maggieshomecooking.com` and `jesse@maggieshomecooking.com`. Admins see the **Team** page, where they invite people with a role, change roles, block someone, sign them out everywhere, or reset their authenticator app when they lose their phone. Admins can’t be blocked from there. People who were already signing in before invitations were required stay on the team until they’re blocked. To change the admins, edit `SUPER_USERS` in `apps/admin/cloudflare.config.ts` and push.
 
 Sign-in codes are sent with Cloudflare Email (see Email above), so it must be set up before anyone can sign in, and the addresses must receive mail (a mailbox, or Cloudflare Email Routing forwarding them somewhere).
 

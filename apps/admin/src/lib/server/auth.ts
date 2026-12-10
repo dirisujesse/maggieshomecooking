@@ -1,4 +1,5 @@
-// Sign-in for the studio: a six-digit code emailed to an address on the studio's domain, then,
+// Sign-in for the studio, by invitation only: a six-digit code emailed to a studio admin or to
+// someone an admin has invited, then,
 // for people who have turned it on, a code from an authenticator app. Sessions live in D1; the
 // browser's cookie holds a random token and only the token's hash is stored.
 
@@ -22,15 +23,13 @@ const RESEND_SECONDS = 45;
 const MAX_TOTP_ATTEMPTS = 5;
 
 export interface AuthConfig {
-	domain: string;
 	superUsers: Set<string>;
 }
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-export function authConfig(env: { ALLOWED_EMAIL_DOMAIN?: string; SUPER_USERS?: string }): AuthConfig {
+export function authConfig(env: { SUPER_USERS?: string }): AuthConfig {
 	return {
-		domain: normalizeEmail(env.ALLOWED_EMAIL_DOMAIN ?? "").replace(/^@/, ""),
 		superUsers: new Set(
 			(env.SUPER_USERS ?? "")
 				.split(",")
@@ -40,13 +39,12 @@ export function authConfig(env: { ALLOWED_EMAIL_DOMAIN?: string; SUPER_USERS?: s
 	};
 }
 
-/** Super users, and addresses on the studio's own domain, can sign in. With no domain set, only super users can. */
-export function emailAllowed(email: string, config: AuthConfig): boolean {
-	if (config.superUsers.has(email)) return true;
-	if (!config.domain) return false;
-	const at = email.lastIndexOf("@");
-	return at > 0 && /^[^\s@]+@[^\s@]+$/.test(email) && email.slice(at + 1) === config.domain;
-}
+/**
+ * Whether someone is on the team: invited by an admin, or already signing in from the days when
+ * any studio address could. Blocked people are not.
+ */
+const onTeam = (row: { invited_at?: string | null; last_sign_in_at: string | null; blocked_at: string | null } | null) =>
+	Boolean(row && !row.blocked_at && (row.invited_at || row.last_sign_in_at));
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -80,7 +78,7 @@ export interface AdminUser {
 	isSuper: boolean;
 	/** Super users are always admins. */
 	role: Role;
-	/** Who invited them, when they were invited rather than signing in with a studio address. */
+	/** Who invited them: empty for studio admins, and for people who joined before sign-in needed an invitation. */
 	invitedBy: string | null;
 	invitedAt: string | null;
 	totpEnabled: boolean;
@@ -141,13 +139,12 @@ export async function listUsers(db: D1Database, config: AuthConfig): Promise<Adm
 }
 
 /**
- * Whether an address may ask for a sign-in code: super users, addresses on the studio's domain,
- * and anyone an admin has invited, unless they have been blocked.
+ * Whether an address may ask for a sign-in code: super users, and people on the team. Nobody
+ * gets in for having a studio address alone.
  */
 export async function canSignIn(db: D1Database, config: AuthConfig, email: string): Promise<boolean> {
-	if (emailAllowed(email, config)) return true;
-	const row = await getUserRow(db, email);
-	return Boolean(row?.invited_at && !row.blocked_at);
+	if (config.superUsers.has(email)) return true;
+	return onTeam(await getUserRow(db, email));
 }
 
 export type InviteResult = { ok: true; isNew: boolean } | { ok: false; error: string };
@@ -347,8 +344,8 @@ export async function getSession(db: D1Database, config: AuthConfig, token: stri
 	const lastSeen = Date.parse(row.last_seen_at);
 	const expired =
 		Date.parse(row.expires_at) <= now || (!pendingTotp && (now - lastSeen >= IDLE_MS || now - createdAt >= MAX_MS));
-	// An address that left the domain list without an invitation, or was blocked, loses its sessions too.
-	const revoked = user.blocked || !(emailAllowed(row.email, config) || row.invited_at);
+	// Someone who was blocked, or whose invitation was withdrawn, loses their sessions too.
+	const revoked = !(user.isSuper || onTeam(row));
 	if (expired || revoked) {
 		await db.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(tokenHash).run();
 		return { session: null, reason: revoked ? "revoked" : "expired" };

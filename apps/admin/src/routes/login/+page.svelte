@@ -45,7 +45,7 @@
 		</form>
 	{:else}
 		<p class="auth__lead">
-			We’ll email you a code{data.domain ? ` at your @${data.domain} address, or the address you were invited with` : ""}. No password needed.
+			We’ll email a code to the address you were invited with. No password needed.
 		</p>
 		{#if data.notice && !form}<p class="notice">{data.notice}</p>{/if}
 		{#if form?.error}<p class="error-text" role="alert">{form.error}</p>{/if}
@@ -59,7 +59,7 @@
 				type="email"
 				class="input input--lg"
 				autocomplete="email"
-				placeholder={data.domain ? `you@${data.domain}` : ""}
+				placeholder="you@example.com"
 				defaultValue={email}
 				required
 				autofocus

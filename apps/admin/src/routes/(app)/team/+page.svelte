@@ -25,9 +25,7 @@
 
 <PageHead
 	title="Team"
-	sub={data.domain
-		? `People with an @${data.domain} email can sign in as creators. Invite anyone else here, and choose what each person can use.`
-		: "Invite people here, and choose what each person can use."}
+	sub="Only people invited here can sign in, whatever their address. Choose what each person can use."
 />
 
 {#if form?.message}<p class="notice" role="status">{form.message}</p>{/if}
