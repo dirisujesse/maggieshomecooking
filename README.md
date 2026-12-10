@@ -5,7 +5,7 @@ The website and the studio dashboard for Maggie’s Home Cooking, both on Cloudf
 | App | What it is | Runs on |
 | --- | --- | --- |
 | `apps/web` | The public site at **maggieshomecooking.com**: home, recipes, blog posts with video and recipe cards, shop, partner page | Astro, as a **Cloudflare Worker** with static assets |
-| `apps/admin` | The studio at **admin.maggieshomecooking.com**: posts editor, YouTube sync queue, sponsorship pipeline, shop products, newsletter, media library, settings | SvelteKit, as a **Cloudflare Worker** |
+| `apps/admin` | The studio at **admin.maggieshomecooking.com**: posts editor, YouTube sync queue, sponsorship pipeline, shop products, newsletter, media library, media kit, settings | SvelteKit, as a **Cloudflare Worker** |
 | `packages/core` | Types, formatting, D1 queries, YouTube sync, email templates, HTML sanitising, migrations and seed data | Shared by both apps |
 | `packages/brand` | Design tokens (`tokens.css`) and logo files | Shared by both apps |
 
@@ -88,12 +88,12 @@ Every three hours the website checks YouTube for new uploads. New long videos be
 
 The dashboard has its own sign-in. There are no passwords:
 
-1. Enter an `@maggieshomecooking.com` email address. The dashboard emails a six-digit code, which works once, for ten minutes.
+1. Enter your email address. Anyone with an `@maggieshomecooking.com` address can sign in, and so can people invited from the **Team** page, whatever their address. The dashboard emails a six-digit code, which works once, for ten minutes.
 2. People who have turned on an **authenticator app** (Sign-in & security page) also enter the code from the app. It’s optional, and recommended.
 
-You stay signed in for 30 days after your last visit. Codes, sessions and authenticator settings are kept in the database (migration `0003_auth.sql`); only hashes of codes and session tokens are stored.
+A session ends after **12 hours without using the dashboard**, and always **7 days after signing in**, whichever comes first; then you sign in again. Codes, sessions and authenticator settings are kept in the database; only hashes of codes and session tokens are stored.
 
-**Studio admins** are `magdalene@maggieshomecooking.com` and `jesse@maggieshomecooking.com`. They see a **Team** page where they can block someone, sign them out everywhere, or reset their authenticator app when they lose their phone. Admins can’t be blocked from there. To change the domain or the admins, edit `ALLOWED_EMAIL_DOMAIN` and `SUPER_USERS` in `apps/admin/cloudflare.config.ts` and push.
+Everyone has a **role**: *creators* can write posts, sync YouTube and use the media library and media kit; *editors* can also run collections, the shop, sponsorships, supporters and the newsletter; *admins* can also manage the team and settings. **Studio admins** are `magdalene@maggieshomecooking.com` and `jesse@maggieshomecooking.com`. Admins see the **Team** page, where they invite people with a role, change roles, block someone, sign them out everywhere, or reset their authenticator app when they lose their phone. Admins can’t be blocked from there. To change the domain or the admins, edit `ALLOWED_EMAIL_DOMAIN` and `SUPER_USERS` in `apps/admin/cloudflare.config.ts` and push.
 
 Sign-in codes are sent with Cloudflare Email (see Email above), so it must be set up before anyone can sign in, and the addresses must receive mail (a mailbox, or Cloudflare Email Routing forwarding them somewhere).
 
@@ -122,4 +122,5 @@ Then press **Sync YouTube** in the dashboard. New long videos become draft posts
 - **Checkout and payments** aren’t connected. The basket works, but checkout says it opens soon. Orders will appear in the dashboard once a payment provider is wired up.
 - **Email** is sent through Cloudflare Email once the sending domain is set up (step 2). Newsletter issues are written and sent from the dashboard, 25 at a time; a stopped send can be resumed. Every newsletter has a one-click unsubscribe link.
 - **Pictures** are uploaded to R2 from the Media page, the post editor, and the product dialog. JPEG, PNG, WebP, GIF and AVIF up to 10 MB; SVG is refused because it can carry scripts.
+- **Media kit** (anyone with creator access and up) makes a video's on-screen graphics in the look of Maggie's video kit: brand and title cards, chapter and tip cards, name strap, chapter tags, callouts, ingredients card, subscribe and recipe pills, Shorts hook, logo bug, end screen and Shorts end card, thumbnails, the channel banner and backgrounds, in 16:9 and 9:16. Pick a video and it drafts the words from the video's chapters and the post's recipe; change them and every asset updates. Each asset downloads as a PNG (thumbnails as JPEG) or as an animated clip with a choice of motion: MP4 for cards; transparent WebM or green-screen MP4 for overlays. Clips are made in the browser with WebCodecs, so use Chrome or Edge for video. Kits are saved per video (`media_kits`), and assets can be saved to the media library, where they're tagged "Media kit". The layouts follow the kit's Figma templates measured to the pixel; the logo and smile shapes are in `apps/admin/src/lib/mediakit/shapes.ts`.
 - `astro check` currently fails to start because of a missing optional dependency in the tooling (`@tybys/wasm-util`), not because of a type error. `astro build` works.

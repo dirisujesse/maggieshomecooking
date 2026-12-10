@@ -25,6 +25,7 @@
 				{ to: "/youtube", label: "YouTube sync", icon: "youtube", badge: data.counts.youtubeQueue },
 				{ to: "/collections", label: "Collections", icon: "grid" },
 				{ to: "/media", label: "Media library", icon: "image" },
+				{ to: "/media-kit", label: "Media kit", icon: "sparkle" },
 			],
 		},
 		{
