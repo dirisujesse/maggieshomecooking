@@ -448,7 +448,11 @@
 			</fieldset>
 
 			<fieldset>
-				<legend>Thumbnail photo</legend>
+				<legend>Thumbnail</legend>
+				<label class="label">
+					Thumbnail text <span class="hint">2–4 big words read best at thumbnail size. Leave blank to use the title.</span>
+					<input class="input" bind:value={kit.thumbText} placeholder={kit.title || "Zobo three ways"} maxlength="60" />
+				</label>
 				<label class="label">
 					Photo address
 					<input class="input" bind:value={kit.photoUrl} placeholder="/media/u/… or a YouTube thumbnail" />

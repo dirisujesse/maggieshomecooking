@@ -34,6 +34,8 @@ export interface KitData {
 	endLine: string;
 	shortsEndTitle: string;
 	shortsEndLine: string;
+	/** Short words for thumbnails, 2–4 words; the title is used when blank. */
+	thumbText: string;
 	/** A photo for the thumbnail: a media library URL or a YouTube thumbnail. */
 	photoUrl: string;
 }
@@ -65,6 +67,7 @@ export const emptyKit = (): KitData => ({
 	endLine: "See you in the next recipe.",
 	shortsEndTitle: "Thanks for watching!",
 	shortsEndLine: "Full recipe on the channel",
+	thumbText: "",
 	photoUrl: "",
 });
 

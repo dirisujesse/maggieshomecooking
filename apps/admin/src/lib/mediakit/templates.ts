@@ -732,53 +732,113 @@ const endCard: Template = {
 	},
 };
 
-const thumbnailPhoto: Template = {
-	id: "thumbnail",
-	name: "Thumbnail with photo",
+/** The words for a thumbnail: the short thumbnail text, or the title. */
+const thumbWords = (kit: KitData) => kit.thumbText || kit.title;
+const needsThumbPhoto = (kit: KitData) => (!thumbWords(kit) ? "Add a title" : !kit.photoUrl ? "Add a photo under Thumbnail" : null);
+
+/** The photo filling a box, or grey until one is chosen. */
+function photoFill(c: Ctx2, x: number, y: number, w: number, h: number): void {
+	c.m.el(0, { x, y, w, h }, () => {
+		if (c.photo) cover(c.ctx, c.photo, x, y, w, h);
+		else {
+			c.ctx.fillStyle = "#8A8A8A";
+			c.ctx.fillRect(x, y, w, h);
+		}
+	});
+}
+
+const thumbnailFull: Template = {
+	id: "thumbnail-full",
+	name: "Thumbnail, full photo",
 	group: "art",
-	help: "1280×720 with the photo on the left and the title on a red panel.",
+	help: "1280×720: the food fills the frame, with the title on a small red tag. Short thumbnail text keeps the tag small.",
 	formats: ["thumb"],
 	transparent: false,
 	seconds: 4,
-	needs: (kit) => (!kit.title ? "Add a title" : !kit.photoUrl ? "Add a photo under Thumbnail photo" : null),
+	needs: needsThumbPhoto,
 	draw(c) {
-		const { ctx, kit, photo } = c;
-		c.m.el(0, { x: 0, y: 0, w: 760, h: 720 }, () => {
-			if (photo) cover(ctx, photo, 0, 0, 760, 720);
-			else {
-				ctx.fillStyle = "#8A8A8A";
-				ctx.fillRect(0, 0, 760, 720);
-			}
+		const { ctx, kit } = c;
+		photoFill(c, 0, 0, 1280, 720);
+		// A soft shade in the lower left so the tag sits well on bright photos.
+		const shade = ctx.createLinearGradient(0, 720, 520, 240);
+		shade.addColorStop(0, "rgba(30, 12, 8, 0.38)");
+		shade.addColorStop(1, "rgba(30, 12, 8, 0)");
+		ctx.fillStyle = shade;
+		ctx.fillRect(0, 0, 1280, 720);
+		c.m.el(1, { x: 40, y: 36, w: 76, h: 76 }, () => {
+			ctx.save();
+			shadow(ctx, 6, 14, 0.3);
+			ctx.beginPath();
+			ctx.arc(78, 74, 38, 0, Math.PI * 2);
+			ctx.fillStyle = RED;
+			ctx.fill();
+			ctx.restore();
+			badge(ctx, 41, 37, 74);
 		});
+		const pad = 34;
+		const title = fit(ctx, thumbWords(kit), { serif: true, weight: 700, size: 92 }, { width: 600, maxLines: 2, leading: 1.02, min: 56 });
+		const eyebrow = kit.eyebrow.toUpperCase();
+		const eyebrowFont = fitLine(ctx, eyebrow, caps(20), 600);
+		const smileW = 96;
+		const top = eyebrow ? 20 * 1.375 + 10 : 0;
+		const h = pad + top + title.height + 10 + shapeHeight("smile", smileW) + pad - 6;
+		const w = Math.max(title.width, eyebrow ? measure(ctx, eyebrow, eyebrowFont) : 0, smileW) + pad * 2;
+		const x = 48;
+		const y = 720 - 48 - h;
+		c.m.el(2, { x, y, w, h }, () => {
+			ctx.save();
+			shadow(ctx, 10, 22, 0.35);
+			rounded(ctx, x, y, w, h, 20, RED);
+			ctx.restore();
+			if (eyebrow) text(ctx, eyebrow, x + pad, y + pad + 20 * ASCENT - 4, eyebrowFont, BLUSH);
+			draw(ctx, title, x + pad - 4, y + pad + top - 8, WHITE);
+			smile(ctx, x + pad, y + pad + top + title.height + 2, smileW, WHITE);
+		});
+	},
+};
+
+const thumbnailPhoto: Template = {
+	id: "thumbnail",
+	name: "Thumbnail, photo and panel",
+	group: "art",
+	help: "1280×720: the photo takes two thirds, the title sits on a red panel on the right.",
+	formats: ["thumb"],
+	transparent: false,
+	seconds: 4,
+	needs: needsThumbPhoto,
+	draw(c) {
+		const { ctx, kit } = c;
+		photoFill(c, 0, 0, 920, 720);
+		// The panel's left edge runs from x 900 at the top to 820 at the bottom: about a third of the frame.
+		const panel = new Path2D("M900 0H1280V720H820Z");
 		ctx.save();
-		const panel = new Path2D("M720 0H1280V720H620Z");
 		ctx.clip(panel);
-		redGround(ctx, 620, 0, 660, 720);
-		ctx.restore();
-		ctx.save();
-		ctx.clip(panel);
-		supergraphic(c, 879.9, 250.9, 620.2);
+		redGround(ctx, 820, 0, 460, 720);
+		supergraphic(c, 960, 300, 520);
 		ctx.restore();
 		ctx.save();
 		ctx.strokeStyle = WHITE;
-		ctx.lineWidth = 10;
+		ctx.lineWidth = 8;
 		ctx.beginPath();
-		ctx.moveTo(720, 0);
-		ctx.lineTo(620, 720);
+		ctx.moveTo(900, 0);
+		ctx.lineTo(820, 720);
 		ctx.stroke();
 		ctx.restore();
+		const x = 908;
+		const width = 1280 - x - 40;
+		const eyebrow = kit.eyebrow;
 		stack(
 			c,
 			[
-				eyebrowPiece(c, kit.eyebrow, 720, 24, BLUSH),
-				blockPiece(c, kit.title, { serif: true, weight: 700, size: 96 }, { x: 712, width: 500, maxLines: 3, leading: 1.02, gap: 7, color: WHITE }),
-				smilePiece(c, 712, 107.7, WHITE, 3),
+				eyebrow ? { h: 20 * 1.375, gap: 0, draw: (t: number) => text(ctx, eyebrow.toUpperCase(), x + 4, t + 20 * ASCENT, fitLine(ctx, eyebrow.toUpperCase(), caps(20), width), BLUSH) } : null,
+				blockPiece(c, thumbWords(kit), { serif: true, weight: 700, size: 80 }, { x, width, maxLines: 4, leading: 1.02, gap: 8, color: WHITE }),
+				smilePiece(c, x + 4, 96, WHITE, 8),
 			],
-			352,
-			712,
-			520,
+			340,
+			x,
+			width,
 		);
-		c.m.el(5, { x: 1073.9, y: 628.1, w: logoRowWidth(48), h: 48 }, () => logoRow(ctx, 1236 - logoRowWidth(48), 628.1, 48));
+		c.m.el(5, { x: 1240 - logoRowWidth(40), y: 644, w: logoRowWidth(40), h: 40 }, () => logoRow(ctx, 1240 - logoRowWidth(40), 644, 40));
 	},
 };
 
@@ -798,7 +858,7 @@ const thumbnailPlain: Template = {
 			c,
 			[
 				eyebrowPiece(c, kit.eyebrow, 80, 26, BLUSH),
-				blockPiece(c, kit.title, { serif: true, weight: 700, size: 130 }, { x: 76, width: 1000, maxLines: 2, leading: 1.02, gap: 10, color: WHITE }),
+				blockPiece(c, thumbWords(kit), { serif: true, weight: 700, size: 130 }, { x: 76, width: 1000, maxLines: 2, leading: 1.02, gap: 10, color: WHITE }),
 				smilePiece(c, 80, 127.3, WHITE, 24),
 			],
 			300,
@@ -867,6 +927,7 @@ export const TEMPLATES: Template[] = [
 	endScreenT,
 	endScreenGuide,
 	endCard,
+	thumbnailFull,
 	thumbnailPhoto,
 	thumbnailPlain,
 	banner,
