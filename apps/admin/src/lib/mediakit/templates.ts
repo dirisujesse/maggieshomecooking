@@ -760,7 +760,7 @@ const thumbnailFull: Template = {
 		const { ctx, kit } = c;
 		photoFill(c, 0, 0, 1280, 720);
 		// A soft shade in the lower left so the tag sits well on bright photos.
-		const shade = ctx.createLinearGradient(0, 720, 520, 240);
+		const shade = ctx.createLinearGradient(0, 720, 420, 360);
 		shade.addColorStop(0, "rgba(30, 12, 8, 0.38)");
 		shade.addColorStop(1, "rgba(30, 12, 8, 0)");
 		ctx.fillStyle = shade;
@@ -775,24 +775,25 @@ const thumbnailFull: Template = {
 			ctx.restore();
 			badge(ctx, 41, 37, 74);
 		});
-		const pad = 34;
-		const title = fit(ctx, thumbWords(kit), { serif: true, weight: 700, size: 92 }, { width: 600, maxLines: 2, leading: 1.02, min: 56 });
+		// Kept small on purpose: at most about 450 px wide and two lines, so the food stays the picture.
+		const pad = 24;
+		const title = fit(ctx, thumbWords(kit), { serif: true, weight: 700, size: 60 }, { width: 400, maxLines: 2, leading: 1.02, min: 34 });
 		const eyebrow = kit.eyebrow.toUpperCase();
-		const eyebrowFont = fitLine(ctx, eyebrow, caps(20), 600);
-		const smileW = 96;
-		const top = eyebrow ? 20 * 1.375 + 10 : 0;
-		const h = pad + top + title.height + 10 + shapeHeight("smile", smileW) + pad - 6;
+		const eyebrowFont = fitLine(ctx, eyebrow, caps(15), 400);
+		const smileW = 64;
+		const top = eyebrow ? 15 * 1.375 + 6 : 0;
+		const h = pad + top + title.height + 6 + shapeHeight("smile", smileW) + pad - 6;
 		const w = Math.max(title.width, eyebrow ? measure(ctx, eyebrow, eyebrowFont) : 0, smileW) + pad * 2;
-		const x = 48;
-		const y = 720 - 48 - h;
+		const x = 40;
+		const y = 720 - 40 - h;
 		c.m.el(2, { x, y, w, h }, () => {
 			ctx.save();
 			shadow(ctx, 10, 22, 0.35);
-			rounded(ctx, x, y, w, h, 20, RED);
+			rounded(ctx, x, y, w, h, 16, RED);
 			ctx.restore();
-			if (eyebrow) text(ctx, eyebrow, x + pad, y + pad + 20 * ASCENT - 4, eyebrowFont, BLUSH);
-			draw(ctx, title, x + pad - 4, y + pad + top - 8, WHITE);
-			smile(ctx, x + pad, y + pad + top + title.height + 2, smileW, WHITE);
+			if (eyebrow) text(ctx, eyebrow, x + pad, y + pad + 15 * ASCENT - 3, eyebrowFont, BLUSH);
+			draw(ctx, title, x + pad - 3, y + pad + top - 6, WHITE);
+			smile(ctx, x + pad, y + pad + top + title.height + 1, smileW, WHITE);
 		});
 	},
 };
