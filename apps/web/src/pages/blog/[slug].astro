@@ -46,6 +46,10 @@ const body = renderBody(post.bodyHtml, {
 const relatedTitle = post.collection ? `More from the ${post.collection.name.toLowerCase()}` : "More from the kitchen";
 const ingredientLine = (i: { amount: string; item: string }) => [i.amount, i.item].filter(Boolean).join(" ");
 
+// ISO 8601 duration for schema.org; nothing when the time isn't known.
+const minutes = (n: number | null | undefined) => (n && n > 0 ? `PT${n}M` : undefined);
+const keywords = [...new Set([...post.tags, ...(post.collection ? [post.collection.name] : [])])].join(", ");
+
 const jsonLd = recipe
   ? {
       "@context": "https://schema.org",
@@ -55,8 +59,12 @@ const jsonLd = recipe
       image: image ? new URL(image, Astro.url).toString() : undefined,
       author: { "@type": "Person", name: settings.owner_name ?? "Maggie" },
       datePublished: post.publishAt,
-      prepTime: recipe.prepMinutes ? `PT${recipe.prepMinutes}M` : undefined,
-      cookTime: recipe.cookMinutes ? `PT${recipe.cookMinutes}M` : undefined,
+      dateModified: post.updatedAt,
+      keywords: keywords || undefined,
+      recipeCategory: post.collection?.name,
+      prepTime: minutes(recipe.prepMinutes),
+      cookTime: minutes(recipe.cookMinutes),
+      totalTime: minutes((recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0)),
       recipeYield: recipe.serves ? String(recipe.serves) : undefined,
       recipeIngredient: recipe.ingredients.map(ingredientLine),
       recipeInstructions: recipe.steps.map((s) => ({ "@type": "HowToStep", text: s.text })),
@@ -80,6 +88,7 @@ const jsonLd = recipe
       author: { "@type": "Person", name: settings.owner_name ?? "Maggie" },
       datePublished: post.publishAt,
       dateModified: post.updatedAt,
+      keywords: keywords || undefined,
       mainEntityOfPage: new URL(Astro.url.pathname, Astro.site ?? Astro.url).toString(),
     };
 ---
