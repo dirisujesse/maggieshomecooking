@@ -6,6 +6,7 @@ import { handle } from "@astrojs/cloudflare/handler";
 import { getSettings } from "@maggies/core/db";
 import { newUploadsAlert, sendMail } from "@maggies/core/email";
 import { syncYouTube } from "@maggies/core/youtube";
+import { httpsRedirect } from "./lib/https";
 
 async function scheduledSync(env: Cloudflare.Env): Promise<void> {
   if (!env.YOUTUBE_API_KEY || !env.YOUTUBE_CHANNEL_ID) {
@@ -28,7 +29,9 @@ async function scheduledSync(env: Cloudflare.Env): Promise<void> {
 }
 
 export default {
-  fetch: handle,
+  fetch(request, env, ctx) {
+    return httpsRedirect(request) ?? handle(request, env, ctx);
+  },
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(scheduledSync(env));
   },

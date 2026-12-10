@@ -1,0 +1,13 @@
+{
+  "name": "Maggie’s Home Cooking",
+  "short_name": "Maggie’s",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#FBF4EA",
+  "theme_color": "#DC3727",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
