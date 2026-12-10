@@ -146,13 +146,42 @@ export async function canMakeVideo(kind: VideoKind, format: Asset["format"]): Pr
 	return p;
 }
 
-/** Renders the asset's animation to a clip, reporting progress from 0 to 1. */
+/**
+ * Renders the asset's animation to a clip, reporting progress from 0 to 1. Some computers' video
+ * chips refuse a size or setting, so a failed clip is made again with the browser's own encoder.
+ */
 export async function renderVideo(
 	asset: Asset,
 	o: Omit<DrawOptions, "t" | "matte">,
 	kind: VideoKind,
 	onProgress: (p: number) => void = () => {},
 	signal?: AbortSignal,
+): Promise<Blob> {
+	try {
+		return await encodeClip(asset, o, kind, onProgress, signal, "no-preference");
+	} catch (e) {
+		if ((e as Error).name === "AbortError") throw e;
+		console.warn("Video encoding failed, trying the software encoder", e);
+		try {
+			return await encodeClip(asset, o, kind, onProgress, signal, "prefer-software");
+		} catch (e2) {
+			throw new Error(describeFailure(e2));
+		}
+	}
+}
+
+function describeFailure(e: unknown): string {
+	const message = e instanceof Error ? e.message : String(e);
+	return message ? `the browser’s video encoder stopped (${message.slice(0, 160)})` : "the browser’s video encoder stopped";
+}
+
+async function encodeClip(
+	asset: Asset,
+	o: Omit<DrawOptions, "t" | "matte">,
+	kind: VideoKind,
+	onProgress: (p: number) => void,
+	signal: AbortSignal | undefined,
+	hardwareAcceleration: "no-preference" | "prefer-software",
 ): Promise<Blob> {
 	const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH } = await import("mediabunny");
 	const { w, h } = sizeOf(asset);
@@ -164,7 +193,12 @@ export async function renderVideo(
 		format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: "in-memory" }),
 		target: new BufferTarget(),
 	});
-	const source = new CanvasSource(canvas, webm ? { codec: "vp9", quality: QUALITY_HIGH, alpha: "keep" } : { codec: "avc", quality: QUALITY_HIGH });
+	const source = new CanvasSource(
+		canvas,
+		webm
+			? { codec: "vp9", quality: QUALITY_HIGH, alpha: "keep", hardwareAcceleration }
+			: { codec: "avc", quality: QUALITY_HIGH, hardwareAcceleration },
+	);
 	output.addVideoTrack(source, { frameRate: FPS });
 	await output.start();
 	const frames = Math.max(1, Math.round(o.motion.duration * FPS));

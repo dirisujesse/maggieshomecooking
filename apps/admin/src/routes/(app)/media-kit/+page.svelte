@@ -280,14 +280,17 @@
 		if (!list.length) return;
 		if (!confirm(`Make ${list.length} videos? This takes a while; keep this tab open.`)) return;
 		const files: { name: string; blob: Blob }[] = [];
+		const failed: string[] = [];
+		let reason = "";
 		for (const [i, a] of list.entries()) {
 			bulk = `Making video ${i + 1} of ${list.length}…`;
 			busy = { ...busy, [a.key]: 0 };
 			try {
 				const blob = await renderVideo(a, { kit: drawn, photo, motion: motionFor(a) }, kindFor(a), (p) => (busy = { ...busy, [a.key]: p }));
 				files.push({ name: fileName(a, blob.type), blob });
-			} catch {
-				/* skip */
+			} catch (e) {
+				failed.push(a.label);
+				reason ||= (e as Error).message;
 			} finally {
 				const { [a.key]: _, ...rest } = busy;
 				busy = rest;
@@ -295,6 +298,12 @@
 		}
 		bulk = null;
 		if (files.length) download(await zip(files), `${slugTitle()}-kit-videos.zip`);
+		if (failed.length) {
+			notify(
+				`${failed.length} of ${list.length} videos couldn’t be made${reason ? `: ${reason}` : ""}. First one: ${failed[0]}.`,
+				"error",
+			);
+		}
 	}
 
 	const slugTitle = () =>
