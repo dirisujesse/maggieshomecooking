@@ -17,7 +17,7 @@
     "YOUTUBE_CHANNEL_ID": "UCQk085C6AqIxqtP9sUAGqfQ",
     // Google Analytics 4 measurement id ("G-…"). Public. Loads only after a visitor accepts
     // analytics cookies; empty turns Google Analytics off.
-    "GA_MEASUREMENT_ID": "",
+    "GA_MEASUREMENT_ID": "G-0M0YF7FEY9",
     // Cloudflare Web Analytics site token (32 hex characters). Public, no cookies; empty turns it off.
     "CF_BEACON_TOKEN": ""
   },
