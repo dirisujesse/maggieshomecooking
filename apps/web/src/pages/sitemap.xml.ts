@@ -25,6 +25,7 @@ export const GET: APIRoute = async ({ site, url }) => {
     { path: "/blog" },
     { path: "/shop" },
     { path: "/partner" },
+    { path: "/privacy" },
     ...collections.filter((c) => c.slug !== NOTES_COLLECTION).map((c) => ({ path: `/recipes?collection=${c.slug}` })),
     ...posts.map((p) => ({ path: `/blog/${p.slug}`, lastmod: p.updated_at })),
     ...products.map((p) => ({ path: `/shop/${p.slug}` })),

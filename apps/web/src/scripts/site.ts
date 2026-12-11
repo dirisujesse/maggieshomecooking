@@ -3,6 +3,8 @@
  * data attributes, so pages only get the behaviour they mark up.
  */
 
+import { initConsent, track } from "./analytics";
+
 /* ---------- basket (kept in localStorage until checkout is connected) ---------- */
 
 export interface BasketLine {
@@ -40,6 +42,17 @@ function updateBasketCount() {
 
 /* ---------- forms posting to /api ---------- */
 
+/** The Google Analytics event for each form, sent once it has gone through. */
+function formEvent(form: HTMLFormElement): [string, Record<string, unknown>] | null {
+  const path = new URL(form.action, location.href).pathname;
+  if (path === "/api/newsletter") return ["sign_up", { method: "newsletter" }];
+  if (path === "/api/enquiries") return ["generate_lead", { lead_source: "partnership_form" }];
+  if (path === "/api/waitlist") {
+    return ["join_waitlist", { item_id: form.querySelector<HTMLInputElement>("[name=product]")?.value ?? "" }];
+  }
+  return null;
+}
+
 function setStatus(form: HTMLFormElement, message: string, tone: "ok" | "error") {
   const status = form.querySelector<HTMLElement>("[data-form-status]");
   if (!status) return;
@@ -62,6 +75,8 @@ function initApiForms() {
         const data = (await response.json().catch(() => ({}))) as { message?: string; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
         setStatus(form, data.message ?? form.dataset.success ?? "Thank you!", "ok");
+        const event = formEvent(form);
+        if (event) track(...event);
         form.reset();
       } catch (error) {
         setStatus(form, error instanceof Error ? error.message : "Something went wrong.", "error");
@@ -80,7 +95,7 @@ function toast(message: string) {
     el = document.createElement("div");
     el.className = "toast";
     el.setAttribute("role", "status");
-    document.body.append(el);
+    document.body.appendChild(el);
   }
   el.textContent = message;
   el.dataset.show = "true";
@@ -100,10 +115,14 @@ function initVideo() {
     if (start) params.set("start", String(Math.floor(start)));
     player.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?${params}" title="${player.dataset.title ?? "Video"}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
   };
-  player.querySelector("[data-play]")?.addEventListener("click", () => play());
+  player.querySelector("[data-play]")?.addEventListener("click", () => {
+    track("play_video", { video_id: player.dataset.video, video_title: player.dataset.title });
+    play();
+  });
   document.querySelectorAll<HTMLAnchorElement>("[data-seek]").forEach((link) =>
     link.addEventListener("click", (event) => {
       event.preventDefault();
+      track("play_video", { video_id: player.dataset.video, video_title: player.dataset.title, start: Number(link.dataset.seek) });
       play(Number(link.dataset.seek));
       player.scrollIntoView({ behavior: "smooth", block: "center" });
     }),
@@ -126,13 +145,20 @@ async function copy(text: string) {
 }
 
 function initRecipeActions() {
-  document.querySelectorAll("[data-print]").forEach((el) => el.addEventListener("click", () => window.print()));
+  document.querySelectorAll("[data-print]").forEach((el) =>
+    el.addEventListener("click", () => {
+      track("print_recipe");
+      window.print();
+    }),
+  );
 
   document.querySelectorAll<HTMLElement>("[data-shopping-list]").forEach((el) =>
     el.addEventListener("click", async () => {
       const title = document.querySelector("h1")?.textContent?.trim() ?? "Recipe";
       const list = ingredientText(true);
       if (!list) return toast("This recipe has no ingredient list yet.");
+      const sheet = "share" in navigator && matchMedia("(pointer: coarse)").matches;
+      track("share", { method: sheet ? "share_sheet" : "copy", content_type: "shopping_list" });
       const text = `${title} — shopping list\n\n${list}\n\n${location.href}`;
       if (navigator.share && matchMedia("(pointer: coarse)").matches) {
         await navigator.share({ title: `${title} — shopping list`, text }).catch(() => undefined);
@@ -145,6 +171,7 @@ function initRecipeActions() {
   document.querySelectorAll("[data-share]").forEach((el) =>
     el.addEventListener("click", async () => {
       const title = document.title;
+      track("share", { method: "share" in navigator ? "share_sheet" : "copy", content_type: "recipe" });
       if (navigator.share) {
         await navigator.share({ title, url: location.href }).catch(() => undefined);
         return;
@@ -216,6 +243,7 @@ function initRating() {
         if (metaText) metaText.textContent = `${average(avg)} (${count(n)})`;
       }
       setStatus(form, `Thanks! You gave this ${stars} ${stars === 1 ? "star" : "stars"}.`, "ok");
+      track("rate_recipe", { stars });
     } catch (error) {
       setStatus(form, error instanceof Error ? error.message : "Something went wrong.", "error");
     } finally {
@@ -258,6 +286,12 @@ function initProductForms() {
           priceKobo: root.dataset.price ? Number(root.dataset.price) : null,
         });
       writeBasket(lines);
+      const price = root.dataset.price ? Number(root.dataset.price) / 100 : undefined;
+      track("add_to_cart", {
+        currency: "NGN",
+        value: price === undefined ? undefined : price * quantity,
+        items: [{ item_id: slug, item_name: root.dataset.name ?? slug, item_variant: option ?? undefined, price, quantity }],
+      });
       toast(`Added to your basket.`);
     });
   });
@@ -266,6 +300,7 @@ function initProductForms() {
 /* ---------- boot ---------- */
 
 updateBasketCount();
+initConsent();
 initApiForms();
 initVideo();
 initRecipeActions();

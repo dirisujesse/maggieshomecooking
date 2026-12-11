@@ -1,0 +1,16 @@
+---
+// Cloudflare Web Analytics (no cookies, always on) and the Google Analytics id, which the
+// browser only uses once a visitor accepts analytics cookies. Both ids are public, set in
+// wrangler.jsonc; with an id empty, that service is off.
+import { env } from "cloudflare:workers";
+
+const ga = /^G-[A-Z0-9]{4,20}$/.test(env.GA_MEASUREMENT_ID ?? "") ? env.GA_MEASUREMENT_ID : "";
+const cf = /^[a-f0-9]{32}$/.test(env.CF_BEACON_TOKEN ?? "") ? env.CF_BEACON_TOKEN : "";
+---
+
+{ga && <meta name="mh-ga" content={ga} />}
+{
+  cf && (
+    <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: cf })} />
+  )
+}

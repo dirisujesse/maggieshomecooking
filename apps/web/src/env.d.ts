@@ -12,5 +12,9 @@ declare namespace Cloudflare {
     ADMIN_URL: string;
     YOUTUBE_API_KEY?: string;
     YOUTUBE_CHANNEL_ID: string;
+    /** Google Analytics 4 measurement id, or empty. */
+    GA_MEASUREMENT_ID?: string;
+    /** Cloudflare Web Analytics site token, or empty. */
+    CF_BEACON_TOKEN?: string;
   }
 }

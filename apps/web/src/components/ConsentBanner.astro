@@ -1,0 +1,59 @@
+---
+// Asks once before Google Analytics may set cookies. Shown by src/scripts/analytics.ts only
+// when Google Analytics is set up and the visitor hasn't chosen yet.
+---
+
+<div class="consent" data-consent hidden role="region" aria-label="Analytics cookies">
+  <p class="consent__text">
+    May we use Google Analytics cookies to see which recipes you enjoy? It helps us make more of them. No ads, and
+    nothing is shared to sell to you. <a href="/privacy#analytics">Privacy &amp; cookies</a>
+  </p>
+  <div class="consent__actions">
+    <button type="button" class="btn btn--sm btn--outline" data-consent-choice="denied">No thanks</button>
+    <button type="button" class="btn btn--sm btn--dark" data-consent-choice="granted">Accept</button>
+  </div>
+</div>
+
+<style>
+  .consent {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 60;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 18px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    background: var(--mh-white);
+    color: var(--mh-text-body);
+    border: 1px solid var(--mh-line);
+    border-radius: 20px;
+    box-shadow: 0 14px 40px rgba(35, 31, 32, 0.18);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .consent[hidden] {
+    display: none;
+  }
+  .consent__text {
+    flex: 1 1 320px;
+    margin: 0;
+  }
+  .consent__actions {
+    display: flex;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+  .consent__actions .btn {
+    border: 1.5px solid var(--mh-cocoa);
+  }
+  @media print {
+    .consent {
+      display: none;
+    }
+  }
+</style>

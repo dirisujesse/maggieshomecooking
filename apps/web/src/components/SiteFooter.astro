@@ -54,7 +54,10 @@ const mediaKit = settings.media_kit_url;
         </div>
         <div class="footer__legal">
           <span>© {year} Maggie’s Home Cooking</span>
-          <span>Privacy · Terms</span>
+          <span class="footer__legal-links">
+            <a href="/privacy">Privacy &amp; cookies</a>
+            <button type="button" class="footer__cookie" data-cookie-settings hidden>Cookie settings</button>
+          </span>
         </div>
       </div>
     </footer>
@@ -67,13 +70,17 @@ const mediaKit = settings.media_kit_url;
             <>
               <a href="/shop#delivery">Delivery &amp; returns</a>
               {settings.contact_email && <a href={`mailto:${settings.contact_email}`}>Contact</a>}
+              <a href="/privacy">Privacy</a>
             </>
           ) : (
-            social.map((link) => (
-              <a href={link.href} rel="noopener">
-                {link.label}
-              </a>
-            ))
+            <>
+              {social.map((link) => (
+                <a href={link.href} rel="noopener">
+                  {link.label}
+                </a>
+              ))}
+              <a href="/privacy">Privacy</a>
+            </>
           )}
         </span>
       </div>
@@ -106,7 +113,24 @@ const mediaKit = settings.media_kit_url;
   }
   .footer__links {
     display: flex;
+    flex-wrap: wrap;
     gap: 20px;
+  }
+  .footer__legal-links {
+    display: flex;
+    gap: 20px;
+  }
+  .footer__cookie {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .footer__cookie[hidden] {
+    display: none;
   }
   .footer__full {
     padding-top: 64px;

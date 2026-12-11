@@ -1,0 +1,127 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { siteSettings } from "../lib/db";
+
+const settings = await siteSettings();
+const contact = settings.contact_email;
+---
+
+<Layout title="Privacy & cookies" description="What Maggie’s Home Cooking collects, why, and the choices you have.">
+  <SiteHeader slot="header" channelUrl={settings.channel_url} />
+  <article class="container privacy">
+    <h1 class="h-page">Privacy &amp; cookies</h1>
+    <p class="lede">We collect as little as we can, and only to run the site and make better recipes. We never sell your details.</p>
+    <p class="privacy__updated">Last updated 11 December 2026</p>
+
+    <h2>What we collect, and why</h2>
+    <ul>
+      <li>
+        <strong>Newsletter.</strong> Your email address and when you joined, so we can send the Friday recipe email. Every email has
+        a one-click unsubscribe link.
+      </li>
+      <li>
+        <strong>Brand partnership enquiries.</strong> The name, company, email and details you enter, so Maggie can reply.
+      </li>
+      <li>
+        <strong>Shop waitlist.</strong> Your email address and the product, so we can tell you when it’s ready.
+      </li>
+      <li>
+        <strong>Recipe ratings.</strong> Your stars, and a cookie (<code>mh_voter</code>, kept for about a year) holding a random
+        number, so you can change your rating instead of adding another. To stop repeat votes we keep a scrambled code made from
+        your connection’s IP address, the recipe and the day; the address itself isn’t stored.
+      </li>
+      <li>
+        <strong>Basket and ticked ingredients.</strong> Kept only in your own browser. They aren’t sent to us.
+      </li>
+    </ul>
+
+    <h2 id="analytics">Analytics</h2>
+    <p>
+      <strong>Cloudflare Web Analytics</strong> counts visits: which pages are read, how the site was found, the kind of device
+      and roughly which country. It uses no cookies and builds no profile of you, so it needs no permission.
+    </p>
+    <p>
+      <strong>Google Analytics</strong> runs only if you choose “Accept” on the cookie message. It sets cookies (<code>_ga</code>
+      and <code>_ga_…</code>, kept for up to two years) to recognise a returning browser, and tells us which pages you visit, how
+      you found us, your device, your approximate location, and actions such as joining the newsletter, rating or printing a
+      recipe, or adding to the basket. Google processes this for us. We don’t use Google’s advertising features, and we don’t
+      use it to show you ads.
+    </p>
+    <p>
+      If you choose “No thanks”, Google Analytics isn’t loaded at all. You can change your mind at any time:
+      <button type="button" class="privacy__settings" data-cookie-settings hidden>Cookie settings</button>
+    </p>
+
+    <h2>Other services</h2>
+    <ul>
+      <li><strong>Videos</strong> play through YouTube’s privacy-enhanced player, which loads only when you press play.</li>
+      <li><strong>Fonts</strong> come from Google Fonts, so your browser asks Google for them and Google sees your IP address.</li>
+      <li><strong>The site and its emails</strong> run on Cloudflare.</li>
+    </ul>
+
+    <h2>Your choices</h2>
+    <p>
+      You can ask to see, correct or delete what we hold about you{
+        contact ? (
+          <>
+            {" "}by writing to <a href={`mailto:${contact}`}>{contact}</a>
+          </>
+        ) : null
+      }. To leave the newsletter, use the unsubscribe link in any email.
+    </p>
+  </article>
+  <SiteFooter slot="footer" settings={settings} variant="full" />
+</Layout>
+
+<style>
+  .privacy {
+    max-width: 760px;
+    padding-top: 72px;
+    padding-bottom: 110px;
+    color: var(--mh-text-body);
+    line-height: 1.65;
+  }
+  .privacy .lede {
+    margin-top: 16px;
+  }
+  .privacy__updated {
+    margin-top: 8px;
+    color: var(--mh-text-muted);
+    font-size: 14px;
+  }
+  .privacy h2 {
+    margin: 40px 0 12px;
+    font-size: 24px;
+    color: var(--mh-text);
+  }
+  .privacy p {
+    margin: 0 0 14px;
+  }
+  .privacy ul {
+    margin: 0;
+    padding-left: 20px;
+    display: grid;
+    gap: 10px;
+  }
+  .privacy code {
+    font-size: 0.9em;
+    background: var(--mh-chip);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+  .privacy__settings {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--mh-tomato-deep);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .privacy__settings[hidden] {
+    display: none;
+  }
+</style>
