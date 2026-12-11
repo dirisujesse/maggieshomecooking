@@ -33,6 +33,7 @@ export const FORMATS = {
 	"16x9": { w: 1920, h: 1080, label: "Video 16:9" },
 	"9x16": { w: 1080, h: 1920, label: "Shorts 9:16" },
 	thumb: { w: 1280, h: 720, label: "Thumbnail" },
+	"short-thumb": { w: 1080, h: 1920, label: "Shorts thumbnail" },
 	banner: { w: 2560, h: 1440, label: "Channel banner" },
 } as const;
 export type Format = keyof typeof FORMATS;
@@ -44,7 +45,7 @@ export interface Frame {
 	tall: boolean;
 }
 
-export const frameOf = (format: Format): Frame => ({ format, ...FORMATS[format], tall: format === "9x16" });
+export const frameOf = (format: Format): Frame => ({ format, ...FORMATS[format], tall: format === "9x16" || format === "short-thumb" });
 
 export type Repeat = "sections" | "tips" | "callouts";
 
@@ -736,16 +737,76 @@ const endCard: Template = {
 const thumbWords = (kit: KitData) => kit.thumbText || kit.title;
 const needsThumbPhoto = (kit: KitData) => (!thumbWords(kit) ? "Add a title" : !kit.photoUrl ? "Add a photo under Thumbnail" : null);
 
-/** The photo filling a box, or grey until one is chosen. */
-function photoFill(c: Ctx2, x: number, y: number, w: number, h: number): void {
+/**
+ * The photo filling a box, or grey until one is chosen. `focusY` is where the photo's middle
+ * should land, as a share of the box's height, when the photo is tall enough to move.
+ */
+function photoFill(c: Ctx2, x: number, y: number, w: number, h: number, focusY = 0.5): void {
 	c.m.el(0, { x, y, w, h }, () => {
-		if (c.photo) cover(c.ctx, c.photo, x, y, w, h);
+		if (c.photo) cover(c.ctx, c.photo, x, y, w, h, focusY);
 		else {
 			c.ctx.fillStyle = "#8A8A8A";
 			c.ctx.fillRect(x, y, w, h);
 		}
 	});
 }
+
+/**
+ * The Shorts thumbnail, Maggie's default thumbnail: the food fills a 9:16 frame, under a red
+ * panel that slants down to the left. Measured from the kit's thumbnail-short-9x16.svg.
+ */
+const thumbnailShort: Template = {
+	id: "thumbnail-short",
+	name: "Thumbnail, Shorts",
+	group: "art",
+	help: "1080×1920, the default thumbnail. Frame the food in the lower two thirds, and keep the title to 2–5 words that name the dish.",
+	formats: ["short-thumb"],
+	transparent: false,
+	seconds: 4,
+	needs: needsThumbPhoto,
+	draw(c) {
+		const { ctx, kit } = c;
+		photoFill(c, 0, 0, 1080, 1920, 0.66);
+		const panel = new Path2D("M0 0H1080V600L0 680Z");
+		c.m.el(1, { x: 0, y: 0, w: 1080, h: 680 }, () => {
+			ctx.save();
+			shadow(ctx, 10, 30, 0.3);
+			const fill = ctx.createLinearGradient(0, 0, 1080, 680);
+			fill.addColorStop(0, "#E84B36");
+			fill.addColorStop(1, "#C93424");
+			ctx.fillStyle = fill;
+			ctx.fill(panel);
+			ctx.restore();
+			ctx.save();
+			ctx.clip(panel);
+			supergraphic(c, 930 - 280, 300 - 280, 560);
+			ctx.restore();
+			ctx.save();
+			ctx.strokeStyle = WHITE;
+			ctx.lineWidth = 10;
+			ctx.beginPath();
+			ctx.moveTo(0, 680);
+			ctx.lineTo(1080, 600);
+			ctx.stroke();
+			ctx.restore();
+		});
+		c.m.el(2, { x: 64, y: 64, w: logoRowWidth(60), h: 60 }, () => logoRow(ctx, 64, 64, 60));
+		const eyebrow = kit.eyebrow.toUpperCase();
+		if (eyebrow) {
+			const font = fitLine(ctx, eyebrow, caps(28), 950);
+			c.m.el(3, { x: 68, y: 186, w: 950, h: 28 * 1.375 }, () => text(ctx, eyebrow, 68, 186 + 28 * ASCENT, font, BLUSH));
+		}
+		const title = fit(ctx, thumbWords(kit), { serif: true, weight: 700, size: 108 }, { width: 950, maxLines: 2, leading: 1.02, min: 70 });
+		const size = title.font.size;
+		const lastBaseline = 226 + size * ASCENT + (title.lines.length - 1) * title.lineHeight;
+		const descender = /[gjpqy]/.test(title.lines.at(-1) ?? "");
+		const smileTop = lastBaseline + size * (descender ? 0.44 : 0.28);
+		c.m.el(4, { x: 60, y: 226, w: Math.max(title.width, 140), h: smileTop + shapeHeight("smile", 140) - 226 }, () => {
+			draw(ctx, title, 60, 226, WHITE);
+			smile(ctx, 130 - 70, smileTop, 140, WHITE);
+		});
+	},
+};
 
 const thumbnailFull: Template = {
 	id: "thumbnail-full",
@@ -925,6 +986,7 @@ export const TEMPLATES: Template[] = [
 	endScreenT,
 	endScreenGuide,
 	endCard,
+	thumbnailShort,
 	thumbnailFull,
 	thumbnailPhoto,
 	thumbnailPlain,
@@ -977,7 +1039,7 @@ export function assetsFor(kit: KitData, formats: Format[]): Asset[] {
 			for (let i = 0; i < count; i++) {
 				const named = t.repeat && !missing ? itemName(kit, t.repeat, i) : "";
 				const suffix = t.repeat && !missing ? `-${pad2(i + 1)}` : "";
-				const tag = format === "thumb" || format === "banner" ? "" : ` · ${FORMATS[format].label.split(" ").pop()}`;
+				const tag = format === "thumb" || format === "short-thumb" || format === "banner" ? "" : ` · ${FORMATS[format].label.split(" ").pop()}`;
 				out.push({
 					key: `${t.id}:${format}:${i}`,
 					template: t,

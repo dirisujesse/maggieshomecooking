@@ -38,6 +38,7 @@
 	let frame = 0;
 
 	const size = $derived(FORMATS[asset.format]);
+	const thumb = $derived(asset.format === "thumb" || asset.format === "short-thumb");
 	// Previews are drawn small, at the screen's pixel density.
 	const previewWidth = $derived(asset.format === "9x16" ? 200 : asset.format === "banner" ? 420 : 340);
 	const motionOn = $derived(motion.preset !== "none");
@@ -112,9 +113,15 @@
 			<Icon name="play" size={14} />
 			{playing ? "Stop" : "Play"}
 		</button>
-		<button type="button" class="btn btn--sm" onclick={() => onstill(asset, false)} disabled={!!asset.missing} title="Download the picture">
+		<button
+			type="button"
+			class="btn btn--sm"
+			onclick={() => onstill(asset, false)}
+			disabled={!!asset.missing}
+			title={thumb ? "Download the picture: PNG, or a 95% JPEG when a PNG would be over YouTube’s 2 MB limit" : "Download the picture"}
+		>
 			<Icon name="download" size={14} />
-			PNG
+			{thumb ? "Picture" : "PNG"}
 		</button>
 		<button
 			type="button"

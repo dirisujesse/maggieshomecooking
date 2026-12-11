@@ -90,22 +90,29 @@ export function drawAsset(canvas: HTMLCanvasElement | OffscreenCanvas, asset: As
 
 export const sizeOf = (asset: Asset) => FORMATS[asset.format];
 
-/** Every still is a PNG, so nothing is lost to compression. */
-export const stillType = (_asset: Asset) => "image/png";
-
 /** YouTube refuses thumbnails over 2 MB. */
 export const YOUTUBE_THUMB_BYTES = 2 * 1024 * 1024;
 
+export const isThumbnail = (asset: Asset) => asset.format === "thumb" || asset.format === "short-thumb";
+
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+	new Promise<Blob>((resolve, reject) =>
+		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t make the picture."))), type, quality),
+	);
+
+/**
+ * Stills are PNG, so nothing is lost to compression. A thumbnail whose PNG would be over
+ * YouTube's 2 MB limit (a full-bleed photo at 1080×1920 often is) comes out as a 95% JPEG instead.
+ */
 export async function renderStill(asset: Asset, o: Omit<DrawOptions, "t">): Promise<Blob> {
 	const { w, h } = sizeOf(asset);
 	const canvas = document.createElement("canvas");
 	canvas.width = w;
 	canvas.height = h;
 	drawAsset(canvas, asset, { ...o, t: null });
-	const type = stillType(asset);
-	return new Promise((resolve, reject) =>
-		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t make the picture."))), type),
-	);
+	const png = await toBlob(canvas, "image/png");
+	if (!isThumbnail(asset) || png.size <= YOUTUBE_THUMB_BYTES) return png;
+	return toBlob(canvas, "image/jpeg", 0.95);
 }
 
 export type VideoKind = "mp4" | "webm-alpha" | "mp4-green";

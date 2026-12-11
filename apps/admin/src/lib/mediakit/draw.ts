@@ -233,14 +233,27 @@ export function indexCard(ctx: Ctx, c: IndexCard): void {
 }
 
 /** Draws an image to cover a box, cropping what doesn't fit, like CSS object-fit: cover. */
-export function cover(ctx: Ctx, img: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number): void {
+/**
+ * Draws a picture to fill the box, cropping what overflows. A picture taller than the box is
+ * moved so its middle lands `focusY` of the way down, as far as it can go without a gap.
+ */
+export function cover(
+	ctx: Ctx,
+	img: CanvasImageSource & { width: number; height: number },
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	focusY = 0.5,
+): void {
 	const iw = img.width;
 	const ih = img.height;
 	if (!iw || !ih) return;
 	const scale = Math.max(w / iw, h / ih);
 	const sw = w / scale;
 	const sh = h / scale;
+	const sy = Math.min(ih - sh, Math.max(0, ih / 2 - (focusY * h) / scale));
 	ctx.imageSmoothingEnabled = true;
 	ctx.imageSmoothingQuality = "high";
-	ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+	ctx.drawImage(img, (iw - sw) / 2, sy, sw, sh, x, y, w, h);
 }

@@ -17,6 +17,7 @@
 		loadPhoto,
 		renderStill,
 		YOUTUBE_THUMB_BYTES,
+		isThumbnail,
 		renderVideo,
 		VIDEO_KINDS,
 		videoKindFor,
@@ -117,7 +118,7 @@
 
 	// ——— Settings ———
 
-	let formats = $state<Format[]>(["thumb", "16x9", "9x16", "banner"]);
+	let formats = $state<Format[]>(["short-thumb", "thumb", "16x9", "9x16", "banner"]);
 	let preset = $state<Preset>("rise");
 	let length = $state<"auto" | number>("auto");
 	let drift = $state(true);
@@ -225,8 +226,8 @@
 	async function still(a: Asset, toLibrary: boolean) {
 		try {
 			const blob = await stillOf(a);
-			const tooBig = a.format === "thumb" && blob.size > YOUTUBE_THUMB_BYTES;
-			const warning = `This PNG is ${(blob.size / 1024 / 1024).toFixed(1)} MB, and YouTube takes thumbnails up to 2 MB. A smaller or simpler photo brings it down.`;
+			const tooBig = isThumbnail(a) && blob.size > YOUTUBE_THUMB_BYTES;
+			const warning = `This picture is ${(blob.size / 1024 / 1024).toFixed(1)} MB, and YouTube takes thumbnails up to 2 MB. A smaller or simpler photo brings it down.`;
 			if (!toLibrary) {
 				download(blob, fileName(a, blob.type));
 				if (tooBig) notify(warning, "error");
@@ -466,7 +467,7 @@
 			<fieldset>
 				<legend>Thumbnail</legend>
 				<label class="label">
-					Thumbnail text <span class="hint">2–4 big words read best at thumbnail size. Leave blank to use the title.</span>
+					Thumbnail text <span class="hint">2–5 words that name the dish, e.g. “Granola binder recipe”. Leave blank to use the title.</span>
 					<input class="input" bind:value={kit.thumbText} placeholder={kit.title || "Zobo three ways"} maxlength="60" />
 				</label>
 				<label class="label">
@@ -494,6 +495,7 @@
 			<section class="panel panel--pad kit-settings" aria-label="Formats and motion">
 				<div class="kit-settings__row">
 					<span class="label">Formats</span>
+					<label class="check check--sm"><input type="checkbox" checked={formats.includes("short-thumb")} onchange={() => toggleFormat("short-thumb")} /> Shorts thumbnail 1080×1920</label>
 					<label class="check check--sm"><input type="checkbox" checked={formats.includes("thumb")} onchange={() => toggleFormat("thumb")} /> Thumbnail 1280×720</label>
 					<label class="check check--sm"><input type="checkbox" checked={formats.includes("16x9")} onchange={() => toggleFormat("16x9")} /> Video 16:9</label>
 					<label class="check check--sm"><input type="checkbox" checked={formats.includes("9x16")} onchange={() => toggleFormat("9x16")} /> Shorts 9:16</label>
