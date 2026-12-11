@@ -17,7 +17,9 @@ const SITE_NAME = "Maggie’s Home Cooking";
 const {
   title,
   description = "Healthy, wholesome home cooking for the whole family. New recipes every Friday.",
-  image = "/images/share.jpg",
+  // A branded card (logo on red) rather than a photo, so links shared to the home page and
+  // other pages without their own picture show the brand.
+  image = "/images/share-card.jpg",
   noindex = false,
   type = "website",
 } = Astro.props;
