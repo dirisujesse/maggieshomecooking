@@ -12,6 +12,11 @@ html {
 }
 body {
   margin: 0;
+  /* The footer sits at the foot of the window even when a page is short. */
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: var(--mh-dough);
   color: var(--mh-cocoa);
   font-family: var(--mh-font-body);
@@ -76,6 +81,9 @@ button {
 }
 
 /* ---------- layout ---------- */
+main {
+  flex: 1 0 auto;
+}
 .container {
   max-width: var(--mh-container);
   margin: 0 auto;
