@@ -56,12 +56,19 @@ const moreVideos = videos.total - (videos.videos.length - listed.length) > gridV
 const moreShorts = shorts.total > shorts.shorts.length;
 const featuredImage = featuredPost ? postImage(featuredPost) : null;
 const videoCount = settings.channel_video_count;
+// Collections and the Shorts view are pages of their own for search engines; searches are not.
+const canonicalParams = new URLSearchParams();
+if (collection) canonicalParams.set("collection", collection.slug);
+if (format === "shorts") canonicalParams.set("format", "shorts");
+const canonicalPath = canonicalParams.size ? `/recipes?${canonicalParams}` : "/recipes";
 const nextPage = `${link({})}${link({}).includes("?") ? "&" : "?"}page=${page + 1}`;
 ---
 
 <Layout
-  title={collection ? `${collection.name} recipes` : "Recipes & videos"}
-  description="Every video has a written recipe on the blog — ingredients, method and a shopping list."
+  title={collection ? `${collection.name} recipes` : format === "shorts" ? "Recipe Shorts" : "Recipes & videos"}
+  description={collection?.description || "Every video has a written recipe on the blog — ingredients, method and a shopping list."}
+  canonicalPath={canonicalPath}
+  noindex={Boolean(q)}
 >
   <SiteHeader slot="header" channelUrl={settings.channel_url} />
 

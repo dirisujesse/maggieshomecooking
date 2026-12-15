@@ -11,6 +11,8 @@ interface Props {
   noindex?: boolean;
   /** Open Graph type: "article" for posts. */
   type?: "website" | "article";
+  /** Canonical path with any query that makes it a distinct page (e.g. "/recipes?collection=…"). Defaults to the path alone. */
+  canonicalPath?: string;
 }
 
 const SITE_NAME = "Maggie’s Home Cooking";
@@ -22,9 +24,10 @@ const {
   image = "/images/share-card.jpg",
   noindex = false,
   type = "website",
+  canonicalPath,
 } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE_NAME}` : `${SITE_NAME} — Healthy home cooking for the whole family`;
-const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
+const canonical = new URL(canonicalPath ?? Astro.url.pathname, Astro.site ?? Astro.url);
 const ogImage = image ? new URL(image, Astro.site ?? Astro.url).toString() : undefined;
 ---
 
