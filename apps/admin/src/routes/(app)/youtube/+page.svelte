@@ -15,6 +15,7 @@
 		</span>
 	</div>
 	<div class="actions">
+		<a class="btn" href="/youtube/recipes.json" download title="Every video and Short without a published post, with its description and chapters">Download for recipe writing</a>
 		<SyncButton label="Sync now" primary />
 	</div>
 </div>

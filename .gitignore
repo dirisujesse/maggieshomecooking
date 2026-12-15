@@ -3,10 +3,9 @@ dist/
 .astro/
 .wrangler/
 .dev.vars
-.env
-.env.*
 !.env.example
 *.log
 .DS_Store
 .svelte-kit/
 .cloudflare/
+config.bat
